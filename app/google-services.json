@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "481145837343",
+    "project_id": "familyhubst",
+    "storage_bucket": "familyhubst.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:481145837343:android:d6934f1f16cf1e66d5422a",
+        "android_client_info": {
+          "package_name": "com.familyhubs.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXoEebhfJNT-Ogb5KfC3PsKEXRkTNSnEc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
