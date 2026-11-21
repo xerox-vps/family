@@ -126,6 +126,23 @@ try {
   await denied("owner cannot read revoked device status",
     owner.doc("families/"+family+"/devices/member").get());
 
+  const admin = env.authenticatedContext("platform-admin", {platformAdmin:true}).firestore();
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc("admin_metrics/summary").set({
+      familyCount:1, activeUsers:2, updatedAt:ts()
+    });
+  });
+  await denied("ordinary member cannot read platform metrics",
+    member.doc("admin_metrics/summary").get());
+  await denied("family owner is not platform admin",
+    owner.doc("admin_metrics/summary").get());
+  await okay("custom-claim platform admin can read aggregate metrics",
+    admin.doc("admin_metrics/summary").get());
+  await denied("platform admin cannot write metrics from client",
+    admin.doc("admin_metrics/summary").update({activeUsers:9999}));
+  await denied("anonymous user cannot read platform metrics",
+    guest.doc("admin_metrics/summary").get());
+
   await okay("member can create SOS", member.doc("families/"+family+"/sos/s1").set({
     uid:"member",message:"Need help",createdAt:ts(),status:"active"
   }));
