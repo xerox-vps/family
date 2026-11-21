@@ -116,6 +116,9 @@ function setPanel(panel) {
     item?.setAttribute("aria-current", panel === tab ? "page" : "false");
   }
   if (panel === "members" || panel === "location" || panel === "safety") renderSelection();
+  // A location that was fresh ten minutes ago must not still say "live"
+  // when someone opens the tab without a new Firestore event.
+  if (panel === "location") renderLocations();
   window.scrollTo(0, 0);
 }
 function displayAuthUser(user) {
@@ -289,6 +292,11 @@ function refreshLocationListeners() {
     unsubLocations.push(listener);
   }
 }
+// Refresh relative location age while the location tab is visible, even if
+// the device stops sending fixes. This never requests GPS or reads new data.
+setInterval(() => {
+  if (currentUser && selected && currentPanel === "location") renderLocations();
+}, 30_000);
 function locationAgeLabel(stamp) {
   const millis = stamp?.toMillis?.();
   if (!Number.isFinite(millis)) return {text:"সময় নিশ্চিত নয়", fresh:false};
