@@ -19,8 +19,8 @@ CSP = ("default-src 'self'; "
        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
-APK_FILE = "FamilyHub-0.4.1-beta.apk"
-LEGACY_APK_FILES = {"FamilyHub-0.4.0-beta.apk", "FamilyHub-0.3.2-beta.apk", "FamilyHub-0.3.1-beta.apk"}
+APK_FILE = "FamilyHub-0.4.2-beta.apk"
+LEGACY_APK_FILES = {"FamilyHub-0.4.1-beta.apk", "FamilyHub-0.4.0-beta.apk", "FamilyHub-0.3.2-beta.apk", "FamilyHub-0.3.1-beta.apk"}
 APK_PATH = "/downloads/" + APK_FILE
 APK_MIME = "application/vnd.android.package-archive"
 
