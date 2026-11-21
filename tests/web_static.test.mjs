@@ -54,6 +54,18 @@ assert(html.includes('id="home-members"'), "Home member cards missing");
 assert(html.includes('id="device-board-home"'), "Home device board missing");
 assert(html.includes('id="device-board-family"'), "Family device board missing");
 assert(html.includes('id="feature-roadmap"'), "Feature roadmap missing");
+assert(html.includes('id="screen-live-viewer"'), "Real opt-in screen viewer missing");
+assert(html.includes('id="live-screen-frame"'), "Real screen image slot missing");
+assert(html.includes('id="live-screen-close"'), "Stop viewing control missing");
+assert(app.includes('async function fetchLiveScreenFrame()'), "Live screen fetch missing");
+assert(app.includes('auth.currentUser.getIdToken()') &&
+  app.includes('"/api/screen/"'), "Authenticated screen image request missing");
+const relay = readFileSync("web/screen_relay.py","utf8");
+assert(relay.includes("FRAME_TTL = 5.0"), "Ephemeral frame TTL missing");
+assert(relay.includes('mode == "publisher"') && relay.includes('mode == "viewer"') === false &&
+  relay.includes('self.allowed(token, uid, family, member, "viewer")'),
+  "Screen frames must distinguish owner viewers from members");
+assert(relay.includes('MAX_JPEG = 160_000'), "Server frame size bound missing");
 assert(app.includes('function renderDeviceBoards()'), "Device Board renderer missing");
 assert(app.includes('screen-private') && app.includes('স্ক্রিন শেয়ার চালু নেই'),
   "Device Board must clearly label screen sharing as disabled");
@@ -91,10 +103,10 @@ const mapCsp = readFileSync("web/server.py", "utf8");
 assert(mapCsp.includes("frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org"),
   "CSP does not permit consented map preview");
 assert(html.includes('id="android-download"'), "Android download section missing");
-assert(html.includes('href="/downloads/FamilyHub-0.4.3-beta.apk"'), "Versioned APK button missing");
-assert(html.includes('download="FamilyHub-0.4.3-beta.apk"'), "APK download hint missing");
+assert(html.includes('href="/downloads/FamilyHub-0.5.0-beta.apk"'), "Versioned APK button missing");
+assert(html.includes('download="FamilyHub-0.5.0-beta.apk"'), "APK download hint missing");
 const staticServer = readFileSync("web/server.py", "utf8");
-assert(staticServer.includes('APK_FILE = "FamilyHub-0.4.3-beta.apk"'), "APK route version mismatch");
+assert(staticServer.includes('APK_FILE = "FamilyHub-0.5.0-beta.apk"'), "APK route version mismatch");
 assert(staticServer.includes('application/vnd.android.package-archive'), "APK MIME declaration missing");
 assert(staticServer.includes('Accept-Ranges'), "APK resume support missing");
 assert(adminHTML.includes("Family Hub business console visual system"),
