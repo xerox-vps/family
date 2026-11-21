@@ -253,12 +253,7 @@ class LiveLocationService : Service() {
             // stop the Android location service immediately on user request.
             repo.setSharing(fid, uid, false) { }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
