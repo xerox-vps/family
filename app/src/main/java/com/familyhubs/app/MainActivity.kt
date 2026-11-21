@@ -16,6 +16,8 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import android.os.BatteryManager
 import android.content.IntentFilter
 import android.os.Looper
@@ -164,6 +166,40 @@ class MainActivity : ComponentActivity() {
         usageWarningsEnabled = enabled
         if (enabled) UsageInsights.notifyIfOverLimit(this)
         info = if (enabled) "Usage Warning চালু হয়েছে।" else "Usage Warning বন্ধ।"
+    }
+
+
+    private var screenServiceRevision by mutableIntStateOf(0)
+
+    private val requestScreenNotification = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) requestScreenShare()
+        else info = "স্ক্রিন শেয়ার করতে দৃশ্যমান Notification অনুমতি প্রয়োজন।"
+    }
+
+    private val requestScreenConsent = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { response ->
+        val family = selected
+        val user = firebaseAuth.currentUser
+        val approval = response.data
+        if (response.resultCode != Activity.RESULT_OK || approval == null) {
+            info = "স্ক্রিন শেয়ার করার অনুমতি দেওয়া হয়নি। কিছুই পাঠানো হয়নি।"
+        } else if (family == null || user == null ||
+            members.none { it.uid == user.uid }) {
+            info = "আপনি এই Family-এর সদস্য নন।"
+        } else {
+            try {
+                LiveScreenService.start(this, family.id, user.uid,
+                    response.resultCode, approval)
+                screenServiceRevision += 1
+                info = "স্ক্রিন শেয়ার চালু হচ্ছে। ফোনে notification থেকে যেকোনো সময় Stop করতে পারবেন।"
+            } catch (e: Exception) {
+                info = "Screen Sharing চালু করা যায়নি: " +
+                    (e.localizedMessage ?: "Permission unavailable")
+            }
+        }
     }
 
     private val authListener = FirebaseAuth.AuthStateListener { instance ->
@@ -407,6 +443,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun leaveFamily() {
+        val screenUid = firebaseAuth.currentUser?.uid
+        if (screenUid != null && LiveScreenService.activeFamilyFor(screenUid) == selected?.id) {
+            LiveScreenService.stop(this)
+            screenServiceRevision += 1
+        }
         val user = firebaseAuth.currentUser ?: return
         val family = selected ?: return
         if (family.role == "owner") {
@@ -597,6 +638,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun requestScreenShare() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        if (members.none { it.uid == user.uid }) {
+            info = "প্রথমে নিজের Family membership সম্পূর্ণ করুন।"
+            return
+        }
+        if (LiveScreenService.activeFamilyFor(user.uid) != null) {
+            info = "স্ক্রিন শেয়ার ইতিমধ্যে চালু আছে। আগে Stop করুন।"
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED) {
+            requestScreenNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        try {
+            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                as MediaProjectionManager
+            // Always Android's visible system consent prompt; never auto-start.
+            requestScreenConsent.launch(manager.createScreenCaptureIntent())
+        } catch (e: Exception) {
+            info = e.localizedMessage ?: "Android Screen Capture পাওয়া যাচ্ছে না।"
+        }
+    }
+
+    private fun stopScreenShare() {
+        val user = firebaseAuth.currentUser ?: return
+        if (LiveScreenService.activeFamilyFor(user.uid) == null) return
+        LiveScreenService.stop(this)
+        screenServiceRevision += 1
+        info = "স্ক্রিন শেয়ার বন্ধ করার অনুরোধ পাঠানো হয়েছে।"
+    }
+
     private fun stopDeviceStatus() {
         val user = firebaseAuth.currentUser ?: return
         val family = selected ?: return
@@ -610,6 +687,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun signOut() {
+        // Never leave a screen projection running after the member signs out.
+        val uid = firebaseAuth.currentUser?.uid
+        if (uid != null && LiveScreenService.activeFamilyFor(uid) != null) {
+            LiveScreenService.stop(this)
+            screenServiceRevision += 1
+        }
         val user = firebaseAuth.currentUser
         val liveFamily = user?.uid?.let { LiveLocationService.activeFamilyFor(it) }
         fun finish() {
@@ -1386,6 +1469,40 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("Live Screen Sharing", color = Ink,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold)
+                Text(
+                    "আপনি নিজে শুরু করলে Android-এর Screen Capture অনুমতি চাইবে। " +
+                    "চালু থাকা অবস্থায় notification থাকবে এবং Family Owner " +
+                    "ওয়েব Device Board থেকে দেখতে পারবেন। স্ক্রিনের ফ্রেম RAM-এ " +
+                    "সর্বোচ্চ ৫ সেকেন্ড থাকে। এটি remote control নয়।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall
+                )
+                val revision = screenServiceRevision
+                val sharing = LiveScreenService.isSharing(family.id, user.uid)
+                if (sharing) {
+                    Text("আপনার স্ক্রিন এখন শেয়ার হচ্ছে", color = Lime,
+                        fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = ::stopScreenShare, modifier = Modifier.fillMaxWidth()
+                    ) { Text("স্ক্রিন শেয়ার বন্ধ করুন") }
+                } else {
+                    Button(
+                        onClick = ::requestScreenShare,
+                        enabled = !loading && mine != null &&
+                            LiveScreenService.activeFamilyFor(user.uid) == null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("নিজের স্ক্রিন শেয়ার করুন") }
+                }
+                Text("স্ক্রিন শেয়ার স্বয়ংক্রিয়ভাবে চালু হয় না।",
+                    color = TextMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
         if (family.role == "owner") {
             Subheading("সম্মতিতে শেয়ার করা ডিভাইস")
             val visible = members.filter { it.deviceSharingEnabled }
@@ -2048,7 +2165,7 @@ private fun FeatureRoadmapCard() {
         Triple("App Usage (নিজের ফোনে)", "চালু", true),
         Triple("Usage Limit Warning", "চালু", true),
         Triple("Reels / Shorts Counter", "ম্যানুয়াল", false),
-        Triple("Real Screen Sharing", "বাকি", false),
+        Triple("Real Screen Sharing", "Beta: সম্মতিতে", true),
         Triple("Location History + Geofence", "বাকি", false),
         Triple("Private DNS Filtering", "বাকি", false),
         Triple("Automatic Device Heartbeat", "বাকি", false),
