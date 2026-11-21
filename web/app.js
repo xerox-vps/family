@@ -268,9 +268,12 @@ function renderMembers() {
 function refreshLocationListeners() {
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
   locationMap.clear(); renderLocations();
-  if (!selected || selected.role !== "owner") return;
+  if (!selected) return;
   const familyId = selected.id;
-  for (const m of members.filter(m => m.sharingEnabled)) {
+  const allowed = selected.role === "owner"
+    ? members.filter(m => m.sharingEnabled)
+    : members.filter(m => m.uid === currentUser?.uid && m.sharingEnabled);
+  for (const m of allowed) {
     const listener = onSnapshot(doc(db, "families", familyId, "locations", m.uid),
       snapshot => {
         if (selected?.id !== familyId) return;
@@ -316,7 +319,9 @@ function renderMapPreview() {
   const iframe = $("map-preview-frame");
   const member = members.find(m => m.uid === previewMemberUid && m.sharingEnabled);
   const point = member ? locationMap.get(member.uid) : null;
-  if (!selected || selected.role !== "owner" || !member || !validSharedPosition(point)) {
+  if (!selected || (!((selected.role === "owner") ||
+      (previewMemberUid === currentUser?.uid))) ||
+      !member || !validSharedPosition(point)) {
     panel.classList.add("hidden");
     iframe.removeAttribute("src");
     previewMemberUid = null;
@@ -338,12 +343,13 @@ function renderMapPreview() {
 }
 function renderLocations() {
   const target = $("shared-locations");
-  if (!selected || selected.role !== "owner") {
-    target.innerHTML = '<div class="empty">শুধু Family Owner অনুমোদিত লোকেশন দেখতে পারবেন।</div>';
+  if (!selected) {
+    target.innerHTML = '<div class="empty">আগে একটি Family নির্বাচন করুন।</div>';
     renderMapPreview();
     return;
   }
   const visible = members.filter(m => m.sharingEnabled &&
+    (selected.role === "owner" || m.uid === currentUser?.uid) &&
     validSharedPosition(locationMap.get(m.uid)));
   target.innerHTML = visible.length ? visible.map(m => {
     const pos = locationMap.get(m.uid);
@@ -373,7 +379,8 @@ $("map-preview-close").addEventListener("click", () => {
   renderMapPreview();
 });
 $("map-preview-load").addEventListener("click", () => {
-  if (!previewMemberUid || !selected || selected.role !== "owner") return;
+  if (!previewMemberUid || !selected ||
+    !(selected.role === "owner" || previewMemberUid === currentUser?.uid)) return;
   previewMapLoaded = true;
   renderMapPreview();
 });
