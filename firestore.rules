@@ -1,36 +1,178 @@
 rules_version = '2';
 
+// Family Hubs Firebase Security Rules (MVP)
+// Every family join requires a signed-in member and an unexpired 128-bit invite.
+// Location writes require opt-in on the member document.
+// Device controls, screen capture and background tracking are intentionally absent.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
-    }
 
+    function signed() { return request.auth != null; }
+    function self(uid) { return signed() && request.auth.uid == uid; }
+    function familyPath(fid) {
+      return /databases/$(database)/documents/families/$(fid);
+    }
+    function memberPath(fid, uid) {
+      return /databases/$(database)/documents/families/$(fid)/members/$(uid);
+    }
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+    function owner(fid) {
+      return signed() && get(familyPath(fid)).data.ownerUid == request.auth.uid;
+    }
+    function ownerAfter(fid) {
+      return signed() && getAfter(familyPath(fid)).data.ownerUid == request.auth.uid;
+    }
+    function member(fid) {
+      return signed() && exists(memberPath(fid, request.auth.uid));
+    }
+    function optedIn(fid, uid) {
+      return exists(memberPath(fid, uid)) &&
+             get(memberPath(fid, uid)).data.sharingEnabled == true;
+    }
+    function textName(x) {
+      return x is string && x.size() >= 1 && x.size() <= 80;
+    }
     function validProfile(data, uid) {
       return data.keys().hasAll(['uid', 'displayName', 'createdAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'createdAt'])
         && data.uid == uid
-        && data.displayName is string
-        && data.displayName.size() >= 1
-        && data.displayName.size() <= 80
+        && textName(data.displayName)
         && data.createdAt is timestamp;
     }
+    function validFamily(data) {
+      return data.keys().hasOnly(['ownerUid', 'name', 'createdAt'])
+        && data.keys().hasAll(['ownerUid', 'name', 'createdAt'])
+        && data.ownerUid is string
+        && textName(data.name)
+        && data.createdAt is timestamp;
+    }
+    function validMember(data, uid) {
+      return data.keys().hasOnly(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken'])
+        && data.keys().hasAll(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken'])
+        && data.uid == uid
+        && data.role in ['owner','member']
+        && textName(data.displayName)
+        && data.joinedAt is timestamp
+        && data.sharingEnabled is bool
+        && data.inviteToken is string;
+    }
+    function validLocation(data, uid) {
+      return data.keys().hasOnly(['uid', 'lat', 'lng', 'accuracy', 'updatedAt'])
+        && data.keys().hasAll(['uid', 'lat', 'lng', 'accuracy', 'updatedAt'])
+        && data.uid == uid
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 10000
+        && data.updatedAt == request.time;
+    }
 
-    match /users/{userId} {
-      allow get: if isOwner(userId);
+    match /users/{uid} {
+      allow get: if self(uid);
       allow list: if false;
-      allow create: if isOwner(userId)
-        && validProfile(request.resource.data, userId)
-        && request.resource.data.createdAt == request.time;
-      allow update: if isOwner(userId)
-        && validProfile(request.resource.data, userId)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.createdAt == resource.data.createdAt;
+      allow create: if self(uid) &&
+        validProfile(request.resource.data, uid) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if self(uid) &&
+        validProfile(request.resource.data, uid) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
+
+      // A personal family index grants no family access by itself.
+      match /families/{fid} {
+        allow read: if self(uid);
+        allow create: if self(uid) &&
+          request.resource.data.keys().hasOnly(['id','role','addedAt']) &&
+          request.resource.data.keys().hasAll(['id','role','addedAt']) &&
+          request.resource.data.id == fid &&
+          request.resource.data.addedAt == request.time &&
+          request.resource.data.role in ['owner','member'] &&
+          getAfter(memberPath(fid, uid)).data.role == request.resource.data.role;
+        allow update: if false;
+        allow delete: if self(uid);
+      }
     }
 
-    match /{document=**} {
-      allow read, write: if false;
+    match /families/{fid} {
+      allow get, list: if owner(fid) || member(fid);
+      allow create: if signed() && validFamily(request.resource.data) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+      allow update: if owner(fid) && validFamily(request.resource.data) &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow get: if self(uid) || owner(fid);
+        allow list: if owner(fid);
+        allow create: if self(uid) && validMember(request.resource.data, uid) &&
+          request.resource.data.joinedAt == request.time &&
+          request.resource.data.sharingEnabled == false &&
+          (
+            (request.resource.data.role == 'owner' &&
+             request.resource.data.inviteToken == '' &&
+             ownerAfter(fid)) ||
+            (request.resource.data.role == 'member' &&
+             request.resource.data.inviteToken.size() == 32 &&
+             exists(invitePath(request.resource.data.inviteToken)) &&
+             get(invitePath(request.resource.data.inviteToken)).data.familyId == fid &&
+             get(invitePath(request.resource.data.inviteToken)).data.expiresAt > request.time)
+          );
+        allow update: if self(uid) &&
+          validMember(request.resource.data, uid) &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName','sharingEnabled']);
+        allow delete: if self(uid) && resource.data.role == 'member';
+      }
+
+      match /locations/{uid} {
+        allow get: if self(uid) || (owner(fid) && optedIn(fid, uid));
+        allow list: if false;
+        allow create, update: if self(uid) &&
+          optedIn(fid, uid) &&
+          validLocation(request.resource.data, uid);
+        allow delete: if self(uid);
+      }
+
+      match /sos/{sosId} {
+        allow get: if owner(fid) || (signed() && resource.data.uid == request.auth.uid);
+        allow list: if owner(fid);
+        allow create: if member(fid) &&
+          request.resource.data.keys().hasOnly(['uid','message','createdAt','status']) &&
+          request.resource.data.keys().hasAll(['uid','message','createdAt','status']) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() <= 400 &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.status == 'active';
+        allow update: if owner(fid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          resource.data.status == 'active' &&
+          request.resource.data.status == 'resolved';
+        allow delete: if false;
+      }
     }
+
+    match /invites/{code} {
+      allow get: if signed();
+      allow list: if false;
+      allow create: if signed() && code.size() == 32 &&
+        request.resource.data.keys().hasOnly(['familyId','createdBy','createdAt','expiresAt']) &&
+        request.resource.data.keys().hasAll(['familyId','createdBy','createdAt','expiresAt']) &&
+        request.resource.data.familyId is string &&
+        owner(request.resource.data.familyId) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.expiresAt > request.time &&
+        request.resource.data.expiresAt <= request.time + duration.value(72,'h');
+      allow update: if false;
+      allow delete: if owner(resource.data.familyId);
+    }
+
+    match /{doc=**} { allow read, write: if false; }
   }
 }
