@@ -125,6 +125,13 @@ class MainActivity : ComponentActivity() {
         } else info = "Location permission denied; nothing was shared."
     }
 
+    private val requestLiveLocationNotification = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) requestLiveSharing()
+        else info = "লাইভ লোকেশন চালু করতে দৃশ্যমান Notification অনুমতি প্রয়োজন।"
+    }
+
     private val requestWarningNotification = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -412,6 +419,12 @@ class MainActivity : ComponentActivity() {
     private fun requestLiveSharing() {
         val user = firebaseAuth.currentUser ?: return
         val family = selected ?: return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED) {
+            requestLiveLocationNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
         if (members.none { it.uid == user.uid }) {
             info = "প্রথমে নিজের Family membership সম্পূর্ণ করুন।"
             return
