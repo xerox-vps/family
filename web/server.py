@@ -19,8 +19,8 @@ CSP = ("default-src 'self'; "
        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
-APK_FILE = "FamilyHub-0.3.2-beta.apk"
-LEGACY_APK_FILE = "FamilyHub-0.3.1-beta.apk"
+APK_FILE = "FamilyHub-0.4.0-beta.apk"
+LEGACY_APK_FILES = {"FamilyHub-0.3.2-beta.apk", "FamilyHub-0.3.1-beta.apk"}
 APK_PATH = "/downloads/" + APK_FILE
 APK_MIME = "application/vnd.android.package-archive"
 
@@ -108,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
     def respond(self, head_only=False, method_not_allowed=False):
         host = self.headers.get("Host","").split(":")[0].strip().lower().rstrip(".")
         path = urlsplit(self.path).path
-        if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path in (APK_PATH, "/downloads/" + LEGACY_APK_FILE):
+        known_apks = {APK_PATH} | {"/downloads/" + old for old in LEGACY_APK_FILES}
+        if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path in known_apks:
             return self.serve_apk(filename=path.rsplit("/", 1)[-1], head_only=head_only)
         status, body, content_type = 404, b"Not found\n", "text/plain; charset=utf-8"
         if method_not_allowed:
