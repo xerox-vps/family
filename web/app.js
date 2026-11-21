@@ -75,6 +75,8 @@ let unsubLocations = [];
 let unsubDevices = [];
 let mode = "login";
 let currentPanel = "overview";
+let previewMemberUid = null;
+let previewMapLoaded = false;
 // A private invite does not grant access on its own. Preserve the code until the
 // invited member signs in and explicitly accepts the membership.
 const rawInviteCode = new URLSearchParams(window.location.search)
@@ -94,6 +96,9 @@ function stopListeners() {
   selected = null;
   members = [];
   locationMap.clear();
+  previewMemberUid = null;
+  previewMapLoaded = false;
+  if ($("map-preview-frame")) $("map-preview-frame").removeAttribute("src");
   currentInvite = null;
 }
 function stopWatchOnly() {
@@ -180,6 +185,9 @@ async function selectFamily(id) {
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
   unsubDevices.forEach(fn => fn()); unsubDevices = [];
   locationMap.clear(); deviceMap.clear(); members = [];
+  previewMemberUid = null;
+  previewMapLoaded = false;
+  $("map-preview-frame").removeAttribute("src");
   selected = families.find(f => f.id === id) || null;
   if (selected) sessionStorage.setItem("family-hubs-selected", selected.id);
   else sessionStorage.removeItem("family-hubs-selected");
@@ -278,24 +286,97 @@ function refreshLocationListeners() {
     unsubLocations.push(listener);
   }
 }
+function locationAgeLabel(stamp) {
+  const millis = stamp?.toMillis?.();
+  if (!Number.isFinite(millis)) return {text:"সময় নিশ্চিত নয়", fresh:false};
+  const age = Math.max(0, Date.now() - millis);
+  const minutes = Math.floor(age / 60000);
+  return age <= 120000 ? {text:"সাম্প্রতিক · " + (minutes || "<1") + " মিনিট আগে", fresh:true}
+    : {text:"পুরোনো · " + minutes + " মিনিট আগে", fresh:false};
+}
+function validSharedPosition(pos) {
+  const lat = Number(pos?.lat), lng = Number(pos?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+function osmEmbedUrl(pos) {
+  const lat = Number(pos.lat), lon = Number(pos.lng);
+  // A fixed bounded preview avoids embedding a remote API credential.
+  const delta = 0.007;
+  const bbox = [
+    Math.max(-180,lon-delta), Math.max(-90,lat-delta),
+    Math.min(180,lon+delta), Math.min(90,lat+delta)
+  ].map(v=>v.toFixed(6)).join(",");
+  return "https://www.openstreetmap.org/export/embed.html?bbox=" +
+    encodeURIComponent(bbox) + "&layer=mapnik&marker=" +
+    encodeURIComponent(lat.toFixed(6)+","+lon.toFixed(6));
+}
+function renderMapPreview() {
+  const panel = $("map-preview-panel");
+  const iframe = $("map-preview-frame");
+  const member = members.find(m => m.uid === previewMemberUid && m.sharingEnabled);
+  const point = member ? locationMap.get(member.uid) : null;
+  if (!selected || selected.role !== "owner" || !member || !validSharedPosition(point)) {
+    panel.classList.add("hidden");
+    iframe.removeAttribute("src");
+    previewMemberUid = null;
+    previewMapLoaded = false;
+    return;
+  }
+  panel.classList.remove("hidden");
+  $("map-preview-name").textContent = member.displayName || "সদস্যের অবস্থান";
+  const age = locationAgeLabel(point.updatedAt);
+  $("map-preview-meta").textContent = age.text + " · ±" +
+    Math.round(Number(point.accuracy)||0) + "m";
+  $("map-preview-meta").className = "help " + (age.fresh ? "location-fresh" : "location-stale");
+  $("map-preview-load").classList.toggle("hidden",previewMapLoaded);
+  iframe.classList.toggle("hidden",!previewMapLoaded);
+  if (previewMapLoaded) {
+    const source = osmEmbedUrl(point);
+    if (iframe.getAttribute("src") !== source) iframe.setAttribute("src",source);
+  } else iframe.removeAttribute("src");
+}
 function renderLocations() {
   const target = $("shared-locations");
   if (!selected || selected.role !== "owner") {
-    target.innerHTML = '<div class="empty">Only the owner sees opt-in member locations.</div>';
+    target.innerHTML = '<div class="empty">শুধু Family Owner অনুমোদিত লোকেশন দেখতে পারবেন।</div>';
+    renderMapPreview();
     return;
   }
-  const visible = members.filter(m => m.sharingEnabled && locationMap.has(m.uid));
+  const visible = members.filter(m => m.sharingEnabled &&
+    validSharedPosition(locationMap.get(m.uid)));
   target.innerHTML = visible.length ? visible.map(m => {
     const pos = locationMap.get(m.uid);
-    const mapLink = "https://www.google.com/maps?q=" +
-      encodeURIComponent(pos.lat + "," + pos.lng);
-    return '<div class="member"><div class="line"><strong>' + escapeHtml(m.displayName) +
-      '</strong><span class="chip">Shared by member</span></div><p class="help">' +
-      escapeHtml(niceDate(pos.updatedAt)) + " · ±" + Math.round(Number(pos.accuracy)) +
-      ' m</p><a target="_blank" rel="noopener noreferrer" href="' + mapLink +
-      '">View on map ↗</a></div>';
-  }).join("") : '<div class="empty">No consented location has been shared yet.</div>';
+    const age = locationAgeLabel(pos.updatedAt);
+    return '<div class="member"><div class="line"><strong>' +
+      escapeHtml(m.displayName || "সদস্য") + '</strong><span class="' +
+      (age.fresh ? "location-fresh" : "location-stale") + '">' +
+      escapeHtml(age.text) + '</span></div>' +
+      '<p class="help">Accuracy ±' + Math.round(Number(pos.accuracy)||0) +
+      'm · ' + escapeHtml(niceDate(pos.updatedAt)) + '</p>' +
+      '<button type="button" class="btn secondary small map-member-button" data-preview-uid="' +
+      escapeHtml(m.uid) + '">Map preview</button></div>';
+  }).join("") : '<div class="empty">অনুমোদিত লোকেশন পাওয়া যায়নি।</div>';
+  target.querySelectorAll("[data-preview-uid]").forEach(button => {
+    button.addEventListener("click", () => {
+      previewMemberUid = button.dataset.previewUid;
+      previewMapLoaded = false;
+      renderMapPreview();
+      $("map-preview-panel").scrollIntoView({behavior:"smooth",block:"nearest"});
+    });
+  });
+  renderMapPreview();
 }
+$("map-preview-close").addEventListener("click", () => {
+  previewMemberUid = null;
+  previewMapLoaded = false;
+  renderMapPreview();
+});
+$("map-preview-load").addEventListener("click", () => {
+  if (!previewMemberUid || !selected || selected.role !== "owner") return;
+  previewMapLoaded = true;
+  renderMapPreview();
+});
 function refreshDeviceListeners() {
   unsubDevices.forEach(fn => fn()); unsubDevices = [];
   deviceMap.clear();
