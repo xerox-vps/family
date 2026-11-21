@@ -20,11 +20,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,11 +49,11 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val Lime = Color(0xFFBAF77C)
-private val Dark = Color(0xFF080E0E)
-private val Panel = Color(0xFF141E17)
-private val Ink = Color(0xFFF0F5ED)
-private val TextMuted = Color(0xFFA9B6AA)
+private val Lime = Color(0xFF9DE0B9)
+private val Dark = Color(0xFF0B1114)
+private val Panel = Color(0xFF162126)
+private val Ink = Color(0xFFEDF4F2)
+private val TextMuted = Color(0xFFB4C1BE)
 private val familyPalette = darkColorScheme(
     primary = Lime,
     onPrimary = Color(0xFF15220F),
@@ -61,9 +63,9 @@ private val familyPalette = darkColorScheme(
     onSurface = Ink,
     secondary = Color(0xFFB5E6A4),
     onSecondary = Color(0xFF15220F),
-    surfaceVariant = Color(0xFF202D22),
+    surfaceVariant = Color(0xFF223137),
     onSurfaceVariant = TextMuted,
-    outline = Color(0xFF51604F),
+    outline = Color(0xFF43575B),
     error = Color(0xFFFFAEB7)
 )
 
@@ -115,14 +117,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pendingInvite = extractInvite(intent)
         if (pendingInvite.isNotBlank()) tab = 1
-        window.statusBarColor = android.graphics.Color.rgb(8, 14, 14)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 14, 14)
+        window.statusBarColor = android.graphics.Color.rgb(11, 17, 20)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 17, 20)
         firebaseAuth.addAuthStateListener(authListener)
         setContent {
             MaterialTheme(colorScheme = familyPalette, shapes = Shapes(
-                small = RoundedCornerShape(10.dp),
-                medium = RoundedCornerShape(14.dp),
-                large = RoundedCornerShape(20.dp)
+                small = RoundedCornerShape(12.dp),
+                medium = RoundedCornerShape(16.dp),
+                large = RoundedCornerShape(22.dp)
             )) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Dark) {
                     val user = currentUser
@@ -525,12 +527,34 @@ class MainActivity : ComponentActivity() {
         Scaffold(
             containerColor = Dark,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF152015), tonalElevation = 3.dp) {
+                NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
                     listOf("Home", "Family", "Safety", "Account").forEachIndexed { idx, name ->
                         NavigationBarItem(
-                            selected = tab == idx, onClick = { tab = idx },
-                            icon = { Text(listOf("⌂", "♧", "♡", "◉")[idx]) },
-                            label = { Text(name) }
+                            selected = tab == idx,
+                            onClick = { tab = idx },
+                            icon = {
+                                Box(
+                                    modifier = Modifier.size(27.dp).background(
+                                        if (tab == idx) Lime else Color(0xFF25373A),
+                                        RoundedCornerShape(9.dp)
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        name.take(1),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (tab == idx) Dark else TextMuted
+                                    )
+                                }
+                            },
+                            label = { Text(name) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedTextColor = Lime,
+                                unselectedTextColor = TextMuted,
+                                indicatorColor = Color.Transparent
+                            )
                         )
                     }
                 }
@@ -538,68 +562,109 @@ class MainActivity : ComponentActivity() {
         ) { insets ->
             Column(
                 Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 19.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("FAMILYHUBS.", fontWeight = FontWeight.Black, color = Lime)
-                        Text("YOUR FAMILY. YOUR SPACE.", style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Family Hubs", fontWeight = FontWeight.Bold, color = Ink,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            selected?.name ?: "Private family workspace",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextMuted
+                        )
                     }
-                    AssistChip(onClick = ::signOut, label = { Text("Sign out") })
+                    Surface(
+                        color = Color(0xFF28443A),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            "BETA",
+                            Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            color = Lime, style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Lime)
                 if (info.isNotBlank()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF283224))) {
-                        Text(info, Modifier.padding(13.dp), color = Ink)
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF253A35))) {
+                        Text(info, Modifier.padding(14.dp), color = Ink)
                     }
                 }
-                when(tab) {
+                when (tab) {
                     0 -> HomeTab()
                     1 -> FamilyTab(user)
                     2 -> SafetyTab(user)
                     else -> AccountTab(user)
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
 
     @Composable
     private fun HomeTab() {
-        SectionTitle("One family. One place.", "Stay connected. Stay safe.")
+        SectionTitle("Family overview", "Everything important, in one private place.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard("Families", families.size.toString(), Modifier.weight(1f))
             MetricCard("Members", members.size.toString(), Modifier.weight(1f))
         }
-        SectionTitle("My families", "Select the group you want to manage")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = { tab = 1 }, modifier = Modifier.weight(1f)
+            ) { Text(if (families.isEmpty()) "Get started" else "Members") }
+            OutlinedButton(
+                onClick = { tab = 2 }, modifier = Modifier.weight(1f)
+            ) { Text("Safety") }
+        }
+        Subheading("My families")
         if (families.isEmpty()) {
-            EmptyMessage("No families yet. Create or join one from the Family tab.")
+            EmptyMessage("No families yet. Create or join a family to get started.")
         } else {
-            families.forEach { f ->
-                ElevatedCard(onClick = { chooseFamily(f) }, Modifier.fillMaxWidth(),
+            families.forEach { family ->
+                ElevatedCard(
+                    onClick = { chooseFamily(family) },
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (selected?.id == f.id) Color(0xFF2A4124) else Panel
-                    )) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(f.name, fontWeight = FontWeight.Bold)
-                            Text(if (f.role == "owner") "Family owner" else "Family member",
-                                color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        containerColor = if (selected?.id == family.id)
+                            Color(0xFF27443B) else Panel
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(family.name, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (family.role == "owner") "Family owner" else "Family member",
+                                color = TextMuted, style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        Text(if (selected?.id == f.id) "✓" else "›", color = Lime)
+                        Text(if (selected?.id == family.id) "Selected" else "Open",
+                            color = Lime, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A281B))) {
-            Column(Modifier.padding(17.dp)) {
-                Text("Private by design", fontWeight = FontWeight.Bold, color = Lime)
-                Spacer(Modifier.height(6.dp))
-                Text("Members choose whether to share their location. Nobody can remotely enable it.",
-                    color = Ink, style = MaterialTheme.typography.bodySmall)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Sharing stays your choice", fontWeight = FontWeight.Bold, color = Ink)
+                Text(
+                    "Members share their location or device status only when they choose. " +
+                        "You can stop sharing at any time.",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
@@ -626,22 +691,24 @@ class MainActivity : ComponentActivity() {
             if (members.isEmpty()) EmptyMessage("No member data yet.")
             members.forEach { member ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(member.name, fontWeight = FontWeight.Bold)
-                            Text(member.relationship + " · " + member.role +
+                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(member.name, fontWeight = FontWeight.Bold)
+                        Text(
+                            member.relationship + " · " + member.role +
                                 if (member.uid == user.uid) " · You" else "",
-                                color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Column {
-                            Text(if (member.sharingEnabled) "Location ON" else "Location OFF",
-                                color = if (member.sharingEnabled) Lime else TextMuted,
-                                style = MaterialTheme.typography.bodySmall)
-                            Text(if (member.deviceSharingEnabled) "Device ON" else "Device OFF",
-                                color = if (member.deviceSharingEnabled) Lime else TextMuted,
-                                style = MaterialTheme.typography.bodySmall)
-                        }
+                            color = TextMuted, style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "Location: " + if (member.sharingEnabled) "shared" else "off",
+                            color = if (member.sharingEnabled) Lime else TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "Device status: " + if (member.deviceSharingEnabled) "shared" else "off",
+                            color = if (member.deviceSharingEnabled) Lime else TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
@@ -757,11 +824,18 @@ class MainActivity : ComponentActivity() {
                 Text(if (mine?.sharingEnabled == true) "Sharing ON" else "Sharing OFF",
                     fontWeight = FontWeight.Bold,
                     color = if (mine?.sharingEnabled == true) Lime else TextMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = ::requestShareOnce,
-                        enabled = !loading && mine != null) { Text("Share location once") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = ::requestShareOnce,
+                        enabled = !loading && mine != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Share location once") }
                     if (mine?.sharingEnabled == true) {
-                        OutlinedButton(onClick = ::stopSharing, enabled = !loading) { Text("Stop") }
+                        OutlinedButton(
+                            onClick = ::stopSharing,
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Stop sharing") }
                     }
                 }
             }
@@ -776,14 +850,18 @@ class MainActivity : ComponentActivity() {
                 Text(if (mine?.deviceSharingEnabled == true) "Device status ON" else "Device status OFF",
                     fontWeight = FontWeight.Bold,
                     color = if (mine?.deviceSharingEnabled == true) Lime else TextMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = ::publishDeviceStatus, enabled = !loading && mine != null) {
-                        Text("Share status")
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = ::publishDeviceStatus,
+                        enabled = !loading && mine != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Share device status") }
                     if (mine?.deviceSharingEnabled == true) {
-                        OutlinedButton(onClick = ::stopDeviceStatus, enabled = !loading) {
-                            Text("Stop")
-                        }
+                        OutlinedButton(
+                            onClick = ::stopDeviceStatus,
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Stop sharing") }
                     }
                 }
             }
@@ -903,59 +981,126 @@ private fun LoginScreen(
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var usePhone by remember { mutableStateOf(false) }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Family Hubs", style = MaterialTheme.typography.headlineLarge)
-        Text("Secure sign-in • Family safety")
-        if (!usePhone) {
-            OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
-                password, { password = it }, label = { Text("Password") },
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(
-                onClick = { onLogin(email, password) },
-                enabled = !loading && email.isNotBlank() && password.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Sign in") }
-            OutlinedButton(
-                onClick = { onRegister(email, password) },
-                enabled = !loading && email.isNotBlank() && password.length >= 6,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Register") }
-            TextButton(onClick = { onReset(email) }, enabled = !loading && email.isNotBlank()) {
-                Text("Forgot password?")
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(46.dp).background(Lime, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("F", color = Dark, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Black)
             }
-            OutlinedButton(onClick = onGoogle, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                Text("Continue with Google")
+            Column {
+                Text("Family Hubs", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, color = Ink)
+                Text("PRIVATE FAMILY SPACE", style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted)
             }
-            TextButton(onClick = { usePhone = true }) { Text("Use phone OTP") }
-        } else {
-            OutlinedTextField(
-                phone, { phone = it }, label = { Text("Phone (+880...)") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(
-                onClick = { onStartPhone(phone) },
-                enabled = !loading && phone.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Send SMS code") }
-            if (hasPhoneCode) {
-                OutlinedTextField(code, { code = it }, label = { Text("SMS OTP") }, modifier = Modifier.fillMaxWidth())
-                Button(
-                    onClick = { onVerifyPhone(code) },
-                    enabled = !loading && Regex("^[0-9]{6}$").matches(code),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Verify OTP") }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Your family. One place.", color = Ink,
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+            Text("Create your private family group and stay in touch.",
+                color = TextMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !usePhone,
+                        onClick = { usePhone = false },
+                        label = { Text("Email") }
+                    )
+                    FilterChip(
+                        selected = usePhone,
+                        onClick = { usePhone = true },
+                        label = { Text("Phone OTP") }
+                    )
+                }
+                Text(if (usePhone) "Verify your phone" else "Sign in to continue",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (!usePhone) {
+                    OutlinedTextField(
+                        email, { email = it },
+                        label = { Text("Email address") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        password, { password = it },
+                        label = { Text("Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onLogin(email, password) },
+                        enabled = !loading && email.isNotBlank() && password.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Sign in") }
+                    OutlinedButton(
+                        onClick = { onRegister(email, password) },
+                        enabled = !loading && email.isNotBlank() && password.length >= 6,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Create account") }
+                    TextButton(
+                        onClick = { onReset(email) },
+                        enabled = !loading && email.isNotBlank()
+                    ) { Text("Forgot password?") }
+                    HorizontalDivider(color = Color(0xFF35474B))
+                    OutlinedButton(
+                        onClick = onGoogle,
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Continue with Google") }
+                } else {
+                    OutlinedTextField(
+                        phone, { phone = it },
+                        label = { Text("Phone number (+880...)") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onStartPhone(phone) },
+                        enabled = !loading && phone.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Send SMS code") }
+                    if (hasPhoneCode) {
+                        OutlinedTextField(
+                            code, { code = it },
+                            label = { Text("6-digit SMS code") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onVerifyPhone(code) },
+                            enabled = !loading && Regex("^[0-9]{6}$").matches(code),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Verify code") }
+                    }
+                    Text("Real SMS may require Firebase billing. Never share an OTP.",
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                }
             }
-            Text("Real SMS may require Blaze billing. Never share OTP.")
-            TextButton(onClick = { usePhone = false }) { Text("Use email") }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        if (info.isNotBlank()) Text(info)
+        if (info.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF253A35))) {
+                Text(info, modifier = Modifier.fillMaxWidth().padding(14.dp), color = Ink)
+            }
+        }
+        Text(
+            "Location and device status are only shared when you choose.",
+            color = TextMuted, style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
