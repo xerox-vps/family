@@ -553,12 +553,12 @@ footer{border-color:#e4eee8;color:#6d8c7c}
       <span class="mini">আপনার পরিবারের সুরক্ষায়</span></span>
     </div>
     <nav class="topnav" aria-label="Main navigation">
-      <a href="#features">Features</a>
-      <a href="#auth-panel">My family</a>
+      <a href="#features">সুবিধা</a>
+      <a href="#auth-panel">আমার পরিবার</a>
     </nav>
     <div class="header-right">
       <span class="pill">BANGLADESH • BETA</span>
-      <button id="logout" class="btn secondary small hidden">Sign out</button>
+      <button id="logout" class="btn secondary small hidden">লগআউট</button>
     </div>
   </header>
   <div id="loading" class="hidden"></div>
@@ -599,15 +599,15 @@ footer{border-color:#e4eee8;color:#6d8c7c}
       <div id="auth-panel" class="panel">
         <div class="eyebrow">FAMILY HUB ACCOUNT</div>
         <h2 id="auth-title">আপনার অ্যাকাউন্টে লগইন করুন</h2>
-        <div class="tabs"><button id="tab-login" type="button" class="active">Sign in</button><button id="tab-register" type="button">Create account</button></div>
+        <div class="tabs"><button id="tab-login" type="button" class="active">লগইন</button><button id="tab-register" type="button">অ্যাকাউন্ট খুলুন</button></div>
         <form id="auth-form">
-          <div><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></div>
-          <div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters"></div>
-          <button class="btn" type="submit" id="auth-submit">Sign in</button>
+          <div><label for="email">ইমেইল ঠিকানা</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></div>
+          <div><label for="password">পাসওয়ার্ড</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters"></div>
+          <button class="btn" type="submit" id="auth-submit">লগইন</button>
         </form>
-        <div class="line"><button id="forgot" type="button" class="link-button">Forgot password?</button><span class="mini">Secure Firebase Auth</span></div>
-        <div class="rule"></div><button id="google" type="button" class="btn secondary">Continue with Google</button>
-        <p class="help">Google web sign-in requires this domain to be authorized in Firebase Authentication.</p>
+        <div class="line"><button id="forgot" type="button" class="link-button">পাসওয়ার্ড ভুলে গেছেন?</button><span class="mini">Firebase Security</span></div>
+        <div class="rule"></div><button id="google" type="button" class="btn secondary">Google দিয়ে লগইন</button>
+        <p class="help">Google Login-এর জন্য ডোমেইনটি Firebase-এ অনুমোদিত থাকতে হবে।</p>
       </div>
     </section>
     <section id="app" class="app-layout hidden">
@@ -621,13 +621,13 @@ footer{border-color:#e4eee8;color:#6d8c7c}
         <div class="nav-note">Family Hubs Web Beta. No silent tracking, remote device locking or screen capture.</div>
       </aside>
       <main>
-        <div class="titleline"><div><div class="eyebrow">FAMILY DASHBOARD</div><h1 id="hello">Dashboard</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">প্রাইভেট ফ্যামিলি</span></div>
+        <div class="titleline"><div><div class="eyebrow">FAMILY DASHBOARD</div><h1 id="hello">আমার পরিবার</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">প্রাইভেট ফ্যামিলি</span></div>
         <div id="rules-warning" class="notice warn hidden" role="alert">এই অ্যাকাউন্টের Family Data access অনুমতি নেই। Family Role, লগইন এবং Firestore Rules যাচাই করুন।</div>
         <div id="overview-panel">
           <div class="grid">
-            <div class="card"><span class="muted">My families</span><div id="count-families" class="metric">0</div><div class="detail">Groups you're part of</div></div>
-            <div class="card"><span class="muted">Selected members</span><div id="count-members" class="metric">0</div><div class="detail">Signed-in people only</div></div>
-            <div class="card"><span class="muted">Location sharing</span><div id="share-state" class="metric">Off</div><div class="detail">Opt-in from this device</div></div>
+            <div class="card"><span class="muted">আমার পরিবার</span><div id="count-families" class="metric">0</div><div class="detail">আপনার যুক্ত থাকা পরিবার</div></div>
+            <div class="card"><span class="muted">পরিবারের সদস্য</span><div id="count-members" class="metric">0</div><div class="detail">নিজের পরিবারের সদস্য</div></div>
+            <div class="card"><span class="muted">লোকেশন শেয়ার</span><div id="share-state" class="metric">Off</div><div class="detail">নিজের অনুমতিতে</div></div>
           </div>
           <div class="section">
             <div class="section-head"><h2>পরিবারের সদস্য</h2><button type="button" class="btn secondary small" data-nav="members">সব দেখুন</button></div>
@@ -639,29 +639,29 @@ footer{border-color:#e4eee8;color:#6d8c7c}
               <div id="family-list" class="stack"><div class="empty">No families yet. Create or join one below.</div></div>
             </div>
             <div class="card">
-              <h2>Create a family</h2><p class="small-txt">Start your own private group.</p>
-              <form id="create-family"><label for="family-name">Family name</label><input id="family-name" maxlength="80" required placeholder="Our family"><button class="btn" type="submit">Create family</button></form>
+              <h2>পরিবার তৈরি করুন</h2><p class="small-txt">নিজের প্রাইভেট Family Group তৈরি করুন।</p>
+              <form id="create-family"><label for="family-name">পরিবারের নাম</label><input id="family-name" maxlength="80" required placeholder="আমাদের পরিবার"><button class="btn" type="submit">পরিবার তৈরি করুন</button></form>
               <div class="rule"></div>
-              <h3>Join with an invite</h3><form id="join-family"><label for="invite-input">32-character invite code</label><input id="invite-input" required minlength="32" maxlength="32" placeholder="Paste invite code"><label for="relationship-input">Relationship (Parent, Partner, Child, Sibling...)</label><input id="relationship-input" maxlength="40" placeholder="Family member"><button class="btn secondary" type="submit">Join family</button></form>
+              <h3>ইনভাইট দিয়ে যুক্ত হন</h3><form id="join-family"><label for="invite-input">৩২ অক্ষরের ইনভাইট কোড</label><input id="invite-input" required minlength="32" maxlength="32" placeholder="Paste invite code"><label for="relationship-input">সম্পর্ক (বাবা, মা, সন্তান, ভাই-বোন)</label><input id="relationship-input" maxlength="40" placeholder="পরিবারের সদস্য"><button class="btn secondary" type="submit">পরিবারে যুক্ত হন</button></form>
             </div>
           </div>
         </div>
         <div id="members-panel" class="hidden">
-          <div id="no-family-members" class="empty">Select a family first.</div>
+          <div id="no-family-members" class="empty">আগে একটি পরিবার নির্বাচন করুন।</div>
           <div id="family-details" class="hidden">
             <div class="section two">
               <div class="card">
                 <div class="section-head"><h2 id="selected-family-name">Family</h2><span id="role-badge" class="chip"></span></div>
-                <div class="line"><p class="small-txt">Family members must join using their own account.</p><button id="invite-create" class="btn small hidden">Create invite</button></div>
-                <div id="invite-box" class="hidden"><p class="help">Valid for 72 hours. Share privately with a family member.</p><div id="invite-value" class="invite-code"></div><div id="invite-qr" class="invite-qr" aria-label="Private invite QR code"></div><div class="flex" style="margin-top:9px"><button id="copy-code" class="btn secondary small">Copy code</button><button id="copy-link" class="btn secondary small">Copy link</button><button id="revoke-code" class="btn danger small">Revoke</button></div></div>
+                <div class="line"><p class="small-txt">Family members must join using their own account.</p><button id="invite-create" class="btn small hidden">ইনভাইট তৈরি</button></div>
+                <div id="invite-box" class="hidden"><p class="help">৭২ ঘণ্টা কার্যকর। শুধুমাত্র পরিবারের সদস্যকে পাঠান।</p><div id="invite-value" class="invite-code"></div><div id="invite-qr" class="invite-qr" aria-label="Private invite QR code"></div><div class="flex" style="margin-top:9px"><button id="copy-code" class="btn secondary small">কোড কপি</button><button id="copy-link" class="btn secondary small">লিংক কপি</button><button id="revoke-code" class="btn danger small">বাতিল</button></div></div>
                 <div class="rule"></div><div id="members-list" class="stack"></div>
               </div>
-              <div class="card"><h2>How membership works</h2>
+              <div class="card"><h2>কীভাবে সদস্য যুক্ত করবেন</h2>
                 <div class="stack"><div class="notice">1. Family Owner generates a random invite code.</div>
                 <div class="notice">2. Member signs in and enters the code.</div>
                 <div class="notice">3. Location access stays off until member explicitly enables it.</div></div>
                 <p class="help">Adults can leave their family. There is no hidden enrollment or remote uninstall lock.</p>
-                <button id="leave-family" class="btn danger small hidden">Leave this family</button>
+                <button id="leave-family" class="btn danger small hidden">পরিবার ছাড়ুন</button>
               </div>
             </div>
           </div>
@@ -714,7 +714,7 @@ footer{border-color:#e4eee8;color:#6d8c7c}
           </div>
         </div>
         <div id="account-panel" class="hidden">
-          <div class="card"><h2>My account</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
+          <div class="card"><h2>আমার অ্যাকাউন্ট</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
             <div class="notice">Passwords and identity are managed by Firebase Authentication. Family data is subject to Firestore access rules. Sign out from any shared device.</div></div>
           <div class="card section"><h2>পরবর্তী ফিচার</h2><p>App usage, geo-history, DNS filtering, screen sharing ও managed devices এখনও Beta-তে উপলব্ধ নয়। এগুলোর জন্য পৃথক অনুমতি, নিরাপদ backend ও device testing দরকার।</p></div>
         </div>
