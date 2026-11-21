@@ -53,6 +53,14 @@ for (const view of expectedViews) {
 assert(html.includes('id="home-members"'), "Home member cards missing");
 assert(html.includes('id="location-details"'), "Consent location panel missing");
 assert(html.includes("Family Hub BD: business-ready light UI"), "Approved green-white design missing");
+assert(html.includes('id="map-preview-frame"'), "Live family map preview missing");
+assert(html.includes('id="map-preview-load"'), "Explicit map consent control missing");
+assert(app.includes('previewMapLoaded = false'), "Map must not load automatically");
+assert(app.includes('locationAgeLabel'), "Location freshness labeling missing");
+assert(app.includes('osmEmbedUrl'), "Opt-in map URL builder missing");
+const mapCsp = readFileSync("web/server.py", "utf8");
+assert(mapCsp.includes("frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org"),
+  "CSP does not permit consented map preview");
 assert(html.includes('id="android-download"'), "Android download section missing");
 assert(html.includes('href="/downloads/FamilyHub-0.3.2-beta.apk"'), "Versioned APK button missing");
 assert(html.includes('download="FamilyHub-0.3.2-beta.apk"'), "APK download hint missing");
