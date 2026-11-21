@@ -59,6 +59,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -1056,6 +1057,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun LocationTab(user: FirebaseUser) {
+        var freshnessClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(30_000L)
+                freshnessClock = System.currentTimeMillis()
+            }
+        }
         SectionTitle("লাইভ লোকেশন", "অনুমতি ছাড়া লোকেশন শেয়ার হয় না।")
         val family = selected
         if (family == null) {
@@ -1140,7 +1148,7 @@ class MainActivity : ComponentActivity() {
                                 Locale.US, "%.5f, %.5f (±%.0f m) · %s",
                                 point.lat, point.lng, point.accuracy,
                                 if (point.updatedAt != null &&
-                                    System.currentTimeMillis() - point.updatedAt.time <= 120_000L
+                                    freshnessClock - point.updatedAt.time <= 120_000L
                                 ) "সাম্প্রতিক" else "পুরোনো লোকেশন"
                             ),
                             color = TextMuted, style = MaterialTheme.typography.bodySmall
@@ -1183,7 +1191,7 @@ class MainActivity : ComponentActivity() {
                             fontWeight = FontWeight.Bold)
                         Text(
                             if (ownPoint.updatedAt != null &&
-                                System.currentTimeMillis() - ownPoint.updatedAt.time <= 120_000L
+                                freshnessClock - ownPoint.updatedAt.time <= 120_000L
                             ) "সাম্প্রতিক লোকেশন" else "পুরোনো লোকেশন",
                             color = TextMuted,
                             style = MaterialTheme.typography.bodySmall
