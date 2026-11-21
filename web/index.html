@@ -594,6 +594,40 @@ footer{border-color:#e4eee8;color:#6d8c7c}
 .map-member-button{white-space:normal;text-align:left}
 .location-fresh{color:#007e4f;font-weight:700}
 .location-stale{color:#ad6424;font-weight:700}
+
+/* Family Hub 3-section navigation + glanceable consent-first dashboard. */
+.today-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.today-card{display:flex;align-items:flex-start;flex-direction:column;gap:7px;min-height:193px}
+.today-label{font-size:12px;color:#3e7058;font-weight:780;letter-spacing:.015em}
+.today-value{color:#075b3c;font-size:clamp(21px,2.8vw,29px);line-height:1.25;font-weight:820}
+.today-card .help{line-height:1.6;margin:0 0 auto}
+.today-card .btn{margin-top:5px}
+.today-value.attention{color:#ac4e26}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.quick-action{display:flex;align-items:center;text-align:left;gap:10px;padding:15px 12px;min-height:82px;border:1px solid #d7e8dc;border-radius:16px;background:#fff;color:#194633;box-shadow:0 3px 14px #024d2810}
+.quick-action:hover{background:#f0faf3;border-color:#84c49e}
+.quick-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;color:#006a43;background:#ddf4e5;font-size:22px}
+.quick-action>span:nth-child(2){display:flex;flex-direction:column;min-width:0;gap:3px;flex:1}
+.quick-action strong{font-size:12px;line-height:1.35}
+.quick-action small{font-size:10px;line-height:1.45;color:#688477}
+.quick-chevron{font-size:22px;color:#507965}
+.settings-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.subview-back{display:inline-flex;align-items:center;background:transparent;color:#006e49;border:0;padding:8px 0 13px;font-size:13px;font-weight:750}
+#members-panel>.section.two{margin:0 0 20px}
+#join-family-card{scroll-margin-top:24px}
+@media(max-width:650px){
+ .app-layout>aside{grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:12px}
+ .nav{min-height:61px}
+ .nav .nav-label{font-size:11px}
+ .today-grid{grid-template-columns:1fr;gap:10px}
+ .today-card{min-height:0;padding:17px;gap:8px}
+ .quick-grid{grid-template-columns:1fr;gap:9px}
+ .quick-action{min-height:68px}
+ .settings-actions{grid-template-columns:1fr}
+ #members-panel>.section.two{display:flex;flex-direction:column}
+ #members-panel>.section.two>#join-family-card{order:-1}
+}
+@media(prefers-reduced-motion:reduce){.quick-action{transition:none}}
 </style>
 </head>
 <body>
@@ -680,10 +714,8 @@ footer{border-color:#e4eee8;color:#6d8c7c}
         <div class="navtitle">FAMILY WORKSPACE</div>
         <button type="button" class="nav active" data-nav="overview"><span class="nav-glyph" aria-hidden="true">⌂</span><span class="nav-label">হোম</span></button>
         <button type="button" class="nav" data-nav="members"><span class="nav-glyph" aria-hidden="true">♙</span><span class="nav-label">পরিবার</span></button>
-        <button type="button" class="nav" data-nav="location"><span class="nav-glyph" aria-hidden="true">⌖</span><span class="nav-label">লোকেশন</span></button>
-        <button type="button" class="nav" data-nav="safety"><span class="nav-glyph" aria-hidden="true">✚</span><span class="nav-label">সুরক্ষা</span></button>
-        <button type="button" class="nav" data-nav="account"><span class="nav-glyph" aria-hidden="true">☰</span><span class="nav-label">আরও</span></button>
-        <div class="nav-note">Family Hubs Web Beta. No silent tracking, remote device locking or screen capture.</div>
+        <button type="button" class="nav" data-nav="account"><span class="nav-glyph" aria-hidden="true">⚙</span><span class="nav-label">সেটিংস</span></button>
+        <div class="nav-note">আপনার অনুমতি, আপনার নিয়ন্ত্রণ। লোকেশন ও SOS হোম থেকে খুলুন।</div>
       </aside>
       <main>
         <div class="titleline"><div><div class="eyebrow">FAMILY DASHBOARD</div><h1 id="hello">আমার পরিবার</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">প্রাইভেট ফ্যামিলি</span></div>
@@ -698,6 +730,21 @@ footer{border-color:#e4eee8;color:#6d8c7c}
             <div class="section-head"><h2>পরিবারের সদস্য</h2><button type="button" class="btn secondary small" data-nav="members">সব দেখুন</button></div>
             <div id="home-members" class="home-members"><div class="empty">পরিবার যুক্ত হলে সদস্য দেখা যাবে।</div></div>
           </div>
+          <div class="section today-grid" aria-label="আজকের গুরুত্বপূর্ণ অবস্থা">
+            <article class="card today-card"><span class="today-label">⌖ লোকেশনের অবস্থা</span><strong id="home-location-status" class="today-value">অবস্থান নেই</strong><p id="home-location-detail" class="help">শেয়ার করা লোকেশন পাওয়া গেলে এখানে দেখাবে।</p><button type="button" class="btn secondary small" data-nav="location">লোকেশন দেখুন</button></article>
+            <article class="card today-card"><span class="today-label">✚ জরুরি সতর্কতা</span><strong id="home-warning-count" class="today-value">—</strong><p id="home-warning-detail" class="help">শুধু পরিবারের Admin SOS Inbox দেখতে পারবেন।</p><button type="button" class="btn secondary small" data-nav="safety">SOS ও সুরক্ষা</button></article>
+          </div>
+          <div class="section">
+            <div class="section-head"><h2>দ্রুত কাজ</h2><span class="help">প্রয়োজনীয় সেবা এক ট্যাপে</span></div>
+            <div class="quick-grid">
+              <button class="quick-action" type="button" data-nav="location"><span class="quick-icon">⌖</span><span><strong>লাইভ লোকেশন</strong><small>সাম্প্রতিক অবস্থান ও শেয়ারিং</small></span><span class="quick-chevron">›</span></button>
+              <button class="quick-action" type="button" data-nav="safety"><span class="quick-icon">✚</span><span><strong>SOS ও সতর্কতা</strong><small>জরুরি বার্তা ও ডিভাইস</small></span><span class="quick-chevron">›</span></button>
+              <button class="quick-action" type="button" data-nav="account"><span class="quick-icon">⚙</span><span><strong>অনুমতি ও সেটিংস</strong><small>নিজের তথ্য এবং সেবা</small></span><span class="quick-chevron">›</span></button>
+            </div>
+          </div>
+        </div>
+        <div id="members-panel" class="hidden">
+          <div class="section-intro"><span class="section-dot">♙</span><div><h2>পরিবার পরিচালনা</h2><p>পরিবার নির্বাচন, নতুন পরিবার তৈরি ও সদস্য আমন্ত্রণ একই জায়গায়।</p></div></div>
           <div class="section two">
             <div class="card">
               <div class="section-head"><h2>আমার পরিবার</h2><span class="mini">Choose one</span></div>
@@ -714,8 +761,6 @@ footer{border-color:#e4eee8;color:#6d8c7c}
               <h3>ইনভাইট দিয়ে যুক্ত হন</h3><form id="join-family"><label for="invite-input">৩২ অক্ষরের ইনভাইট কোড</label><input id="invite-input" required minlength="32" maxlength="32" placeholder="Paste invite code"><label for="relationship-input">সম্পর্ক (বাবা, মা, সন্তান, ভাই-বোন)</label><input id="relationship-input" maxlength="40" placeholder="পরিবারের সদস্য"><button class="btn secondary" type="submit">পরিবারে যুক্ত হন</button></form>
             </div>
           </div>
-        </div>
-        <div id="members-panel" class="hidden">
           <div id="no-family-members" class="empty">আগে একটি পরিবার নির্বাচন করুন।</div>
           <div id="family-details" class="hidden">
             <div class="section two">
@@ -736,6 +781,7 @@ footer{border-color:#e4eee8;color:#6d8c7c}
           </div>
         </div>
         <div id="location-panel" class="hidden">
+          <button type="button" class="subview-back" data-nav="overview">‹ হোমে ফিরুন</button>
           <div class="section-intro"><span class="section-dot">⌖</span><div><h2>লাইভ লোকেশন</h2><p>শুধু সদস্য নিজে শেয়ার করলে Family Owner দেখতে পারবেন।</p></div></div>
           <div id="no-family-location" class="empty">আগে একটি পরিবার তৈরি করুন বা যুক্ত হোন।</div>
           <div id="location-details" class="two hidden">
@@ -761,6 +807,7 @@ footer{border-color:#e4eee8;color:#6d8c7c}
           </div>
         </div>
         <div id="safety-panel" class="hidden">
+          <button type="button" class="subview-back" data-nav="overview">‹ হোমে ফিরুন</button>
           <div class="section-intro"><span class="section-dot">✚</span><div><h2>নিরাপত্তা ও জরুরি সাহায্য</h2><p>স্বচ্ছ অনুমতি, SOS এবং ডিভাইসের অবস্থা।</p></div></div>
           <div id="no-family-safety" class="empty">আগে একটি পরিবার নির্বাচন করুন।</div>
           <div id="safety-details" class="two hidden">
@@ -791,7 +838,16 @@ footer{border-color:#e4eee8;color:#6d8c7c}
           </div>
         </div>
         <div id="account-panel" class="hidden">
-          <div class="card"><h2>আমার অ্যাকাউন্ট</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
+          <div class="section-intro"><span class="section-dot">⚙</span><div><h2>সেটিংস ও অনুমতি</h2><p>শেয়ারিং ও অ্যাকাউন্টের নিয়ন্ত্রণ আপনার হাতে।</p></div></div>
+          <div class="card">
+            <h2>সার্ভিস ও অনুমতি</h2>
+            <p class="small-txt">ওয়েবে লোকেশন শুধু আপনার সম্মতিতে এবং পেজ খোলা থাকলে শেয়ার হয়। Android-এ Usage Access ও Warning আলাদাভাবে নিয়ন্ত্রণ করতে হয়।</p>
+            <div class="quick-grid settings-actions">
+              <button class="quick-action" type="button" data-nav="location"><span class="quick-icon">⌖</span><span><strong>লোকেশন শেয়ারিং</strong><small>চালু, বন্ধ এবং ম্যাপ প্রিভিউ</small></span><span class="quick-chevron">›</span></button>
+              <button class="quick-action" type="button" data-nav="safety"><span class="quick-icon">✚</span><span><strong>SOS ও ডিভাইস</strong><small>অনুমতিভিত্তিক তথ্য দেখুন</small></span><span class="quick-chevron">›</span></button>
+            </div>
+          </div>
+          <div class="card section"><h2>আমার অ্যাকাউন্ট</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
             <div class="notice">Passwords and identity are managed by Firebase Authentication. Family data is subject to Firestore access rules. Sign out from any shared device.</div></div>
           <div class="card section"><h2>Android Beta ডাউনলোড</h2><p>Family Hub 0.4.2 Beta ইনস্টল করুন। এই APK Play Store release নয়।</p><a class="btn" href="/downloads/FamilyHub-0.4.2-beta.apk" download="FamilyHub-0.4.2-beta.apk">APK ডাউনলোড করুন ↓</a></div>
           <div class="card section"><h2>পরবর্তী ফিচার</h2><p>Android 0.4 Beta-তে সম্মতিভিত্তিক Live Location, নিজের App Usage ও দৈনিক Usage Warning আছে। Automatic Reels/Shorts count, geofencing, DNS filtering, remote screen sharing এবং managed devices এখনো প্রস্তুত নয়।</p></div>
