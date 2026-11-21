@@ -101,6 +101,8 @@ class MainActivity : ComponentActivity() {
     private var showUsage by mutableStateOf(false)
     private var requestContinuousLocation by mutableStateOf(false)
     private var locationServiceRevision by mutableIntStateOf(0)
+    private var usageWarningsEnabled by mutableStateOf(false)
+    private var warningPermissionPending = false
     private var familyListener: ListenerRegistration? = null
     private var memberListener: ListenerRegistration? = null
     private var sosListener: ListenerRegistration? = null
@@ -116,6 +118,37 @@ class MainActivity : ComponentActivity() {
         if (permissions.values.any { it }) {
             if (continuous) startLiveLocationWithConsent() else sharePositionOnce()
         } else info = "Location permission denied; nothing was shared."
+    }
+
+    private val requestWarningNotification = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (warningPermissionPending) {
+            warningPermissionPending = false
+            if (granted) {
+                UsageInsights.enableWarnings(this, true)
+                usageWarningsEnabled = true
+                info = "Usage Warning চালু হয়েছে।"
+            } else info = "Notification permission ছাড়া warning চালু হবে না।"
+        }
+    }
+
+    private fun setUsageWarnings(enabled: Boolean) {
+        if (enabled && !UsageInsights.hasAccess(this)) {
+            info = "প্রথমে নিজের ফোনে Usage Access দিতে হবে।"
+            return
+        }
+        if (enabled && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED) {
+            warningPermissionPending = true
+            requestWarningNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        UsageInsights.enableWarnings(this, enabled)
+        usageWarningsEnabled = enabled
+        if (enabled) UsageInsights.notifyIfOverLimit(this)
+        info = if (enabled) "Usage Warning চালু হয়েছে।" else "Usage Warning বন্ধ।"
     }
 
     private val authListener = FirebaseAuth.AuthStateListener { instance ->
@@ -134,6 +167,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        usageWarningsEnabled = UsageInsights.warningsEnabled(this)
         pendingInvite = extractInvite(intent)
         if (pendingInvite.isNotBlank()) tab = 1
         window.statusBarColor = android.graphics.Color.rgb(0, 76, 53)
@@ -1283,18 +1317,26 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AppUsageTab() {
         var refresh by remember { mutableIntStateOf(0) }
-        val allowed = remember(refresh) { hasUsageAccess() }
+        var countRefresh by remember { mutableIntStateOf(0) }
+        var limit by remember { mutableIntStateOf(UsageInsights.limitMinutes(this)) }
+        val allowed = remember(refresh) { UsageInsights.hasAccess(this) }
         val usage = remember(refresh, allowed) {
-            if (allowed) getRecentUsage() else emptyList()
+            if (allowed) UsageInsights.usageMinutesToday(this) else emptyMap()
         }
         TextButton(onClick = { showUsage = false }) {
             Icon(Icons.Rounded.ArrowBack, contentDescription = null)
             Spacer(Modifier.width(5.dp))
             Text("সেটিংসে ফিরে যান")
         }
-        SectionTitle("অ্যাপ ব্যবহার", "শুধু এই ফোনের গত ২৪ ঘণ্টার তথ্য।")
+        SectionTitle("সোশ্যাল অ্যাপ ব্যবহার", "TikTok · Instagram · Facebook · YouTube")
+        Text(
+            "এই ফোনের আজকের ব্যবহার, Family Owner-কে পাঠানো হয় না। " +
+                "Android Usage Access দিয়ে Reel/Shorts সংখ্যা জানা যায় না। " +
+                "নিচে ম্যানুয়ালি সংখ্যা যোগ করা যাবে।",
+            color = TextMuted, style = MaterialTheme.typography.bodySmall
+        )
         if (!allowed) {
-            EmptyMessage("Usage Access permission দেওয়া হয়নি। আপনার সম্মতি ছাড়া তথ্য সংগ্রহ হবে না।")
+            EmptyMessage("Usage Access অনুমতি ছাড়া অ্যাপ ব্যবহারের সময় পড়া হবে না।")
             Button(onClick = {
                 try {
                     startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -1302,30 +1344,94 @@ class MainActivity : ComponentActivity() {
                     info = "Usage Access Settings খোলা যায়নি।"
                 }
             }, modifier = Modifier.fillMaxWidth()) {
-                Text("Usage Access Settings")
+                Text("Usage Access Settings খুলুন")
             }
-            OutlinedButton(
-                onClick = { refresh += 1 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("অনুমতি আবার পরীক্ষা করুন") }
+            OutlinedButton(onClick = { refresh += 1 },
+                modifier = Modifier.fillMaxWidth()) { Text("অনুমতি পরীক্ষা করুন") }
         } else {
             OutlinedButton(onClick = { refresh += 1 },
-                modifier = Modifier.fillMaxWidth()) { Text("রিফ্রেশ") }
-            if (usage.isEmpty()) EmptyMessage("গত ২৪ ঘণ্টায় কোনো usage তথ্য পাওয়া যায়নি।")
-            usage.forEach { (appName, millis) ->
+                modifier = Modifier.fillMaxWidth()) { Text("আজকের ব্যবহার রিফ্রেশ") }
+            UsageInsights.platforms.forEach { platform ->
+                val minutes = usage[platform.id] ?: 0L
+                val count = remember(countRefresh, platform.id) {
+                    UsageInsights.manualClipCount(this, platform)
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(appName.take(45), color = Ink,
-                            modifier = Modifier.weight(1f))
-                        Text((millis / 60000L).toString() + " মিনিট",
-                            color = Lime, fontWeight = FontWeight.Bold)
+                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(platform.title, color = Ink, fontWeight = FontWeight.Bold)
+                            Text(minutes.toString() + " মিনিট",
+                                color = if (minutes >= limit) Color(0xFFB66B25) else Lime,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { (minutes.toFloat() / limit).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = if (minutes >= limit) Color(0xFFB66B25) else Lime,
+                            trackColor = GreenSoft
+                        )
+                        Row(Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(platform.clipType + ": " + count + " (ম্যানুয়াল)",
+                                    color = Ink, fontWeight = FontWeight.Medium)
+                                Text("স্বয়ংক্রিয় count নয়",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(onClick = {
+                                UsageInsights.incrementManualClip(this, platform)
+                                countRefresh += 1
+                            }) { Text("+ ১") }
+                        }
                     }
                 }
             }
         }
-        Text("এই রিপোর্ট এই ডিভাইসেই দেখা যায়। Family Owner-কে পাঠানো হয় না।",
-            color = TextMuted, style = MaterialTheme.typography.bodySmall)
+        Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("নিজের ফোনে Usage Warning",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = Ink)
+                Text(
+                    "সময়সীমা অতিক্রম করলে opt-in notification আসবে। Android প্রতি ১৫ মিনিট " +
+                        "বা তার বেশি ব্যবধানে পরীক্ষা করে। ব্যাটারি সেভিংয়ে দেরি হতে পারে।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall
+                )
+                Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Warning চালু", color = Ink)
+                    Switch(checked = usageWarningsEnabled,
+                        onCheckedChange = { setUsageWarnings(it) })
+                }
+                Text("দৈনিক সময়সীমা: " + limit + " মিনিট", color = Ink)
+                Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(30, 60, 90, 120).forEach { value ->
+                        FilterChip(
+                            selected = value == limit,
+                            onClick = {
+                                limit = value
+                                UsageInsights.setLimitMinutes(this, value)
+                            },
+                            label = { Text(value.toString() + "মি.") }
+                        )
+                    }
+                }
+                OutlinedButton(
+                    enabled = allowed && usageWarningsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { UsageInsights.notifyIfOverLimit(this) }
+                ) { Text("এখন সতর্কতা পরীক্ষা করুন") }
+                Text("সীমা ছাড়ালে প্রতি অ্যাপে দিনে একবার local warning; কোনো Firebase upload নয়।",
+                    color = TextMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
     }
 
     @Composable
