@@ -1553,8 +1553,16 @@ class MainActivity : ComponentActivity() {
                 OutlinedButton(
                     enabled = allowed && usageWarningsEnabled,
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { UsageInsights.notifyIfOverLimit(this@MainActivity) }
-                ) { Text("এখন সতর্কতা পরীক্ষা করুন") }
+                    onClick = {
+                        try {
+                            val sent = UsageInsights.sendTestWarning(this@MainActivity)
+                            info = if (sent) "টেস্ট Notification পাঠানো হয়েছে। ফোনের Notification Panel দেখুন।"
+                                else "Usage Access অথবা Notification permission চালু নেই।"
+                        } catch (error: Exception) {
+                            info = error.localizedMessage ?: "টেস্ট Notification পাঠানো যায়নি।"
+                        }
+                    }
+                ) { Text("টেস্ট Warning পাঠান") }
                 Text("সীমা ছাড়ালে প্রতি অ্যাপে দিনে একবার local warning; কোনো Firebase upload নয়।",
                     color = TextMuted, style = MaterialTheme.typography.labelSmall)
             }
