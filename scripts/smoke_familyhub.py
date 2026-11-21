@@ -67,6 +67,8 @@ def run_checks(host: str, port: int, root: Path) -> int:
                 assert len(links) == 1
                 assert links[0]["target"]["package_name"] == "com.familyhubs.app"
                 assert "97:49:34:29:ED:85:27:C6:53:74:3F:AE:FF:4A:50:62:2F:60:EF:7E:1B:42:71:B4:2C:82:2E:8B:AB:94:32:57" in links[0]["target"]["sha256_cert_fingerprints"]
+            if name == "admin-login":
+                assert headers.get("x-robots-tag") == "noindex, nofollow", "admin page must not be indexed"
             if name == "api-health":
                 data = json.loads(body)
                 assert data["firebase_project"] == "familyhubst"
