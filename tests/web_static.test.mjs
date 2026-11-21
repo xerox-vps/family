@@ -57,6 +57,10 @@ assert(html.includes('id="map-preview-frame"'), "Live family map preview missing
 assert(html.includes('id="map-preview-load"'), "Explicit map consent control missing");
 assert(app.includes('previewMapLoaded = false'), "Map must not load automatically");
 assert(app.includes('locationAgeLabel'), "Location freshness labeling missing");
+assert(app.includes('if (panel === "location") renderLocations()'),
+  "Switching to location must re-check last fix age");
+assert(app.includes('if (currentUser && selected && currentPanel === "location") renderLocations()'),
+  "Relative location freshness must update even when devices are idle");
 assert(app.includes('osmEmbedUrl'), "Opt-in map URL builder missing");
 const mapCsp = readFileSync("web/server.py", "utf8");
 assert(mapCsp.includes("frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org"),
