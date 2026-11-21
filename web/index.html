@@ -531,6 +531,19 @@ footer{border-color:#e4eee8;color:#6d8c7c}
  .titleline .chip{display:none}
 }
 
+
+/* Family member overview cards */
+.home-members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-member{display:flex;align-items:center;min-width:0;gap:11px;border:1px solid #dce9e1;background:#fff;
+ padding:12px 14px;border-radius:13px;box-shadow:0 3px 10px #0442220a}
+.home-member .avatar{flex:none;width:40px;height:40px;font-size:15px}
+.home-member-info{display:flex;flex-direction:column;min-width:0;flex:1}
+.home-member-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.home-member-info small{color:#668577;font-size:11px}
+.home-member .chip{white-space:nowrap;font-size:9px;padding:4px 7px}
+@media(max-width:700px){.home-members{grid-template-columns:1fr}.home-member{padding:12px}}
+@media(max-width:400px){.home-member .chip{font-size:8px}}
+
 </style>
 </head>
 <body>
@@ -616,9 +629,13 @@ footer{border-color:#e4eee8;color:#6d8c7c}
             <div class="card"><span class="muted">Selected members</span><div id="count-members" class="metric">0</div><div class="detail">Signed-in people only</div></div>
             <div class="card"><span class="muted">Location sharing</span><div id="share-state" class="metric">Off</div><div class="detail">Opt-in from this device</div></div>
           </div>
+          <div class="section">
+            <div class="section-head"><h2>পরিবারের সদস্য</h2><button type="button" class="btn secondary small" data-nav="members">সব দেখুন</button></div>
+            <div id="home-members" class="home-members"><div class="empty">পরিবার যুক্ত হলে সদস্য দেখা যাবে।</div></div>
+          </div>
           <div class="section two">
             <div class="card">
-              <div class="section-head"><h2>My families</h2><span class="mini">Choose one</span></div>
+              <div class="section-head"><h2>আমার পরিবার</h2><span class="mini">Choose one</span></div>
               <div id="family-list" class="stack"><div class="empty">No families yet. Create or join one below.</div></div>
             </div>
             <div class="card">
