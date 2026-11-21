@@ -21,6 +21,8 @@
 | Member invite (128-bit, 71-72h expiry) | Implemented, local QR generator | Implemented, offline QR generator |
 | Join family with invite | Implemented | Implemented via code or Android App Link |
 | Owner/member role | Implemented | Implemented |
+| Per-family relationship (Parent, Partner, Child, etc.) | Implemented | Implemented |
+| Opt-in device/battery status | Owner read-only display | Member-initiated status sharing and revoke |
 | Consent-based location | Web active-tab updates | One-time, user-initiated share |
 | Stop sharing and remove last location | Implemented | Implemented |
 | Emergency SOS to family owner | Implemented | Implemented |
@@ -98,5 +100,7 @@ CI uses the `Firestore security rules tests` GitHub workflow to run these assert
 ## Privacy boundaries
 
 No hidden tracking, password collection, silent screen capture or forced uninstall/permission lock. Android permissions and system controls remain under the phone owner's control. Family member location is user-initiated and revocable.
+
+**Device status privacy:** No automatic or background battery collection. Android members explicitly publish a status snapshot and can revoke/delete it. Family owners can read it only while the member has enabled device-status sharing.
 
 QR encoder for the web UI is based on `davidshimjs/qrcodejs` under the MIT license (bundled in `web/vendor/LICENSE-qrcodejs.txt`). Android QR support uses `com.google.zxing:core`.
