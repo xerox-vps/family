@@ -66,11 +66,13 @@ let families = [];
 let selected = null;
 let members = [];
 let locationMap = new Map();
+let deviceMap = new Map();
 let currentInvite = null;
 let watchId = null;
 let lastPositionSent = 0;
 let unsubIndex = null, unsubMembers = null, unsubSos = null;
 let unsubLocations = [];
+let unsubDevices = [];
 let mode = "login";
 let currentPanel = "overview";
 
@@ -79,6 +81,9 @@ function stopListeners() {
   unsubIndex = unsubMembers = unsubSos = null;
   unsubLocations.forEach(fn => fn());
   unsubLocations = [];
+  unsubDevices.forEach(fn => fn());
+  unsubDevices = [];
+  deviceMap.clear();
   stopWatchOnly();
   families = [];
   selected = null;
@@ -166,7 +171,8 @@ async function selectFamily(id) {
   unsubMembers?.(); unsubMembers = null;
   unsubSos?.(); unsubSos = null;
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
-  locationMap.clear(); members = [];
+  unsubDevices.forEach(fn => fn()); unsubDevices = [];
+  locationMap.clear(); deviceMap.clear(); members = [];
   selected = families.find(f => f.id === id) || null;
   if (selected) sessionStorage.setItem("family-hubs-selected", selected.id);
   else sessionStorage.removeItem("family-hubs-selected");
@@ -178,7 +184,7 @@ async function selectFamily(id) {
     unsubMembers = onSnapshot(collection(db, "families", fid, "members"), snapshot => {
       if (selected?.id !== fid) return;
       members = snapshot.docs.map(d => d.data());
-      renderMembers(); refreshLocationListeners();
+      renderMembers(); refreshLocationListeners(); refreshDeviceListeners();
     }, err => toast(errorText(err), true));
     unsubSos = onSnapshot(query(collection(db, "families", fid, "sos"), orderBy("createdAt", "desc"), limit(12)),
       snapshot => { if (selected?.id === fid) renderSOS(snapshot.docs.map(d => ({id:d.id, ...d.data()}))); },
@@ -187,7 +193,7 @@ async function selectFamily(id) {
     unsubMembers = onSnapshot(doc(db, "families", fid, "members", currentUser.uid), snap => {
       if (selected?.id !== fid) return;
       members = snap.exists() ? [snap.data()] : [];
-      renderMembers(); refreshLocationListeners();
+      renderMembers(); refreshLocationListeners(); refreshDeviceListeners();
     }, err => toast(errorText(err), true));
     $("sos-list").innerHTML = '<p class="help">Only the Family Owner can see the SOS inbox.</p>';
   }
@@ -225,7 +231,9 @@ function renderMembers() {
       escapeHtml(m.displayName || "Member") + '</strong><div class="help">' +
       escapeHtml(m.role) + (m.uid === currentUser?.uid ? " · You" : "") +
       '</div></div></div><span class="chip">' +
-      (m.sharingEnabled ? "Location opt-in" : "Private") + '</span></div>').join("")
+      (m.sharingEnabled ? "Location opt-in" : "Location private") +
+      '</span><span class="chip">' + (m.deviceSharingEnabled ? "Device opt-in" : "Device private") +
+      '</span></div>').join("")
     : '<div class="empty">No enrolled members.</div>';
 }
 function refreshLocationListeners() {
@@ -267,6 +275,48 @@ function renderLocations() {
       '">View on map ↗</a></div>';
   }).join("") : '<div class="empty">No consented location has been shared yet.</div>';
 }
+function refreshDeviceListeners() {
+  unsubDevices.forEach(fn => fn()); unsubDevices = [];
+  deviceMap.clear();
+  renderDevices();
+  if (!selected || selected.role !== "owner") return;
+  const familyId = selected.id;
+  for (const member of members.filter(m => m.deviceSharingEnabled).slice(0, 30)) {
+    const unsubscribe = onSnapshot(
+      doc(db, "families", familyId, "devices", member.uid),
+      snapshot => {
+        if (selected?.id !== familyId) return;
+        if (snapshot.exists()) deviceMap.set(member.uid, snapshot.data());
+        else deviceMap.delete(member.uid);
+        renderDevices();
+      },
+      err => {
+        deviceMap.delete(member.uid);
+        renderDevices();
+        if (err.code !== "permission-denied") toast(errorText(err), true);
+      }
+    );
+    unsubDevices.push(unsubscribe);
+  }
+}
+function renderDevices() {
+  const target = $("devices-list");
+  if (!selected || selected.role !== "owner") {
+    target.innerHTML = '<div class="empty">Device status is private by default.</div>';
+    return;
+  }
+  const visible = members.filter(m => m.deviceSharingEnabled && deviceMap.has(m.uid));
+  target.innerHTML = visible.length ? visible.map(m => {
+    const d = deviceMap.get(m.uid);
+    const battery = Math.max(0, Math.min(100, Math.round(Number(d.battery || 0))));
+    return '<div class="member"><div class="line"><strong>' + escapeHtml(m.displayName) +
+      '</strong><span class="chip">Opted in</span></div>' +
+      '<div class="help">' + escapeHtml(d.model || "Android") + ' · ' + battery +
+      '% battery · ' + (d.charging ? "Charging" : "Not charging") +
+      ' · ' + escapeHtml(niceDate(d.updatedAt)) + '</div></div>';
+  }).join("") : '<div class="empty">No consented device status has been shared yet.</div>';
+}
+
 function renderSOS(entries) {
   $("sos-list").innerHTML = entries.length ? entries.map(s =>
     '<div class="member"><div class="line"><strong>' + escapeHtml(s.status === "active" ? "SOS active" : "Resolved") +
