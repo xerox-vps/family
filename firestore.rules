@@ -8,6 +8,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signed() { return request.auth != null; }
+    function platformAdmin() { return signed() && request.auth.token.platformAdmin == true; }
     function self(uid) { return signed() && request.auth.uid == uid; }
     function familyPath(fid) {
       return /databases/$(database)/documents/families/$(fid);
@@ -179,6 +180,13 @@ service cloud.firestore {
           request.resource.data.status == 'resolved';
         allow delete: if false;
       }
+    }
+
+    // Trusted infrastructure publishes aggregate counters via Firebase Admin SDK.
+    // Never expose raw users, devices or locations to browser-side admin APIs.
+    match /admin_metrics/{metricId} {
+      allow get, list: if platformAdmin();
+      allow create, update, delete: if false;
     }
 
     match /invites/{code} {
