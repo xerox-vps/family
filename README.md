@@ -95,12 +95,16 @@ replace debug-only certificate references in App Links.
 ## Direct Android Beta download
 
 - **Website:** https://app.xeroxhub.site
-- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.3.2-beta.apk
-- **Version:** `0.3.2-beta` (`versionCode=5`), `com.familyhubs.app`, Android 8.0+.
-- **Size:** 22,498,921 bytes; **SHA-256:** `fe32d7074d1aba6388c5f1bc0b2fbc493b351633ec1731a65bf426d8b1dd6867`.
-- **Verification:** GitHub Actions [successful run](https://github.com/xerox-vps/family/actions/runs/44889774751) produced the APK; VPS copy hash matched the verified artifact, and the smoke tests check HTTP byte ranges and downloaded bytes.
-- **Invitations:** An invited person must sign in or register with their **own** account. The invite link now preserves and prefills the code, surfaces the Join Family form and requires an explicit acceptance. Location sharing remains off by default.
-- **Distribution:** Debug-signed testing APK, not a Play Store production release. Real-device sign-in and family-join flow require end-to-end testing.
+- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.4.0-beta.apk
+- **Version:** `0.4.0-beta` (`versionCode=6`), `com.familyhubs.app`, Android 8.0+.
+- **Size:** 22,960,607 bytes. **SHA-256:** `f38e7cc0da36a95b94cd1381adb60e57210bd59b3cbdb1040ae942c43e7fe78b`.
+- **Verified build:** [GitHub Actions #44892439648](https://github.com/xerox-vps/family/actions/runs/44892439648); VPS APK bytes match the build artifact SHA-256.
+- **New:** user-started foreground live GPS, Android notification to stop sharing, opt-in OpenStreetMap previews for owner/member, TikTok/Instagram/Facebook/YouTube daily app usage, local usage warnings and manual Reels/Shorts tally.
+- **Privacy:** member opt-in only. App usage and clip counters stay on the member's device, not in Firestore. Location requires explicit location and notification permissions and is stale-labeled after two minutes.
+- **Limits:** Reels counts are **not automatically detected**. The Android Usage Access API reports app usage time, not per-video watch count. Local usage warnings are approximate and can be delayed by Android battery optimizations; cross-device parental warnings are not implemented.
+- **Distribution:** debug-signed Beta, not a production Play Store release. Test live GPS, notification permissions and two-phone Family Join on actual devices before relying on it.
+
+See [FEATURES_0.4.0_BETA.md](FEATURES_0.4.0_BETA.md) for a concise feature and privacy specification.
 
 
 ## Android APK on a phone
