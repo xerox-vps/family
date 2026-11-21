@@ -99,6 +99,29 @@ try {
   await denied("owner cannot view revoked location",
     owner.doc("families/"+family+"/locations/member").get());
 
+  // Battery/device status is separate from location consent. Nobody can silently enable it.
+  const deviceRef=member.doc("families/"+family+"/devices/member");
+  const status={uid:"member",battery:61,charging:true,model:"Example Android",updatedAt:ts()};
+  await denied("device status denied without explicit consent",deviceRef.set(status));
+  await okay("member enables device status sharing",
+    member.doc("families/"+family+"/members/member").update({deviceSharingEnabled:true}));
+  await okay("member publishes their battery status",deviceRef.set(status));
+  await okay("owner reads consented device data",
+    owner.doc("families/"+family+"/devices/member").get());
+  await denied("outsider cannot read device status",
+    attacker.doc("families/"+family+"/devices/member").get());
+  await denied("device battery must be 0-100",
+    deviceRef.update({battery:150,updatedAt:ts()}));
+  await denied("owner cannot forge another member's status",
+    owner.doc("families/"+family+"/devices/member").update({charging:false,updatedAt:ts()}));
+
+  const stopDevice=member.batch();
+  stopDevice.update(member.doc("families/"+family+"/members/member"),{deviceSharingEnabled:false});
+  stopDevice.delete(deviceRef);
+  await okay("revoke device consent and delete status atomically",stopDevice.commit());
+  await denied("owner cannot read revoked device status",
+    owner.doc("families/"+family+"/devices/member").get());
+
   await okay("member can create SOS", member.doc("families/"+family+"/sos/s1").set({
     uid:"member",message:"Need help",createdAt:ts(),status:"active"
   }));
