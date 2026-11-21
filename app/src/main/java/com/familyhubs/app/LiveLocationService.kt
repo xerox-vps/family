@@ -77,6 +77,9 @@ class LiveLocationService : Service() {
             }
             if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
             if (location.accuracy < 0 || location.accuracy > 10000) return
+            // Never promote an old cached GPS fix to a recent "live" position.
+            if (location.time <= 0L ||
+                System.currentTimeMillis() - location.time > 120_000L) return
             val time = SystemClock.elapsedRealtime()
             if (lastUploadedAt != 0L && time - lastUploadedAt < MIN_INTERVAL_MS) return
             lastUploadedAt = time
@@ -246,8 +249,17 @@ class LiveLocationService : Service() {
         // Revoke consent and delete last location atomically, even when stopping
         // from the system notification while the UI is not open.
         if (fid != null && uid != null && auth.currentUser?.uid == uid) {
-            repo.setSharing(fid, uid, false) { stopSelf() }
-        } else stopSelf()
+            // Firestore may be offline; keep the revocation queued for sync but
+            // stop the Android location service immediately on user request.
+            repo.setSharing(fid, uid, false) { }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        stopSelf()
     }
 
     override fun onDestroy() {
