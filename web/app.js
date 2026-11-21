@@ -78,6 +78,11 @@ let currentPanel = "overview";
 let activeSosCount = null;
 let previewMemberUid = null;
 let previewMapLoaded = false;
+let liveScreenUid = null;
+let liveScreenTimer = null;
+let liveFrameUrl = null;
+let liveScreenBusy = false;
+
 // A private invite does not grant access on its own. Preserve the code until the
 // invited member signs in and explicitly accepts the membership.
 const rawInviteCode = new URLSearchParams(window.location.search)
@@ -85,6 +90,7 @@ const rawInviteCode = new URLSearchParams(window.location.search)
 const pendingInviteCode = /^[a-f0-9]{32}$/.test(rawInviteCode) ? rawInviteCode : "";
 
 function stopListeners() {
+  stopLiveViewer();
   unsubIndex?.(); unsubMembers?.(); unsubSos?.();
   unsubIndex = unsubMembers = unsubSos = null;
   unsubLocations.forEach(fn => fn());
@@ -187,6 +193,7 @@ function renderFamilies() {
 function ownMember() { return members.find(m => m.uid === currentUser?.uid); }
 
 async function selectFamily(id) {
+  stopLiveViewer();
   unsubMembers?.(); unsubMembers = null;
   unsubSos?.(); unsubSos = null;
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
@@ -448,6 +455,85 @@ $("map-preview-load").addEventListener("click", () => {
  * NEVER a screenshot or an implied remote screen stream.
  * Only real Firestore snapshots are presented as actual device information.
  */
+
+function stopLiveViewer() {
+  if (liveScreenTimer !== null) clearInterval(liveScreenTimer);
+  liveScreenTimer = null;
+  liveScreenUid = null;
+  liveScreenBusy = false;
+  if (liveFrameUrl) URL.revokeObjectURL(liveFrameUrl);
+  liveFrameUrl = null;
+  const img = $("live-screen-frame");
+  if (img) { img.removeAttribute("src"); img.classList.add("hidden"); }
+  $("screen-live-viewer")?.classList.add("hidden");
+}
+async function fetchLiveScreenFrame() {
+  if (liveScreenBusy || !liveScreenUid || selected?.role !== "owner" || !auth.currentUser) return;
+  const familyId = selected.id, memberId = liveScreenUid;
+  liveScreenBusy = true;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const endpoint = "/api/screen/" + encodeURIComponent(familyId) + "/" +
+      encodeURIComponent(memberId);
+    const response = await fetch(endpoint, {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error"
+    });
+    if (liveScreenUid !== memberId || selected?.id !== familyId) return;
+    if (response.status === 204) {
+      $("live-screen-status").textContent =
+        "এখনো লাইভ ফ্রেম আসেনি। সদস্যকে নিজের Android অ্যাপ থেকে Screen Share চালু করতে হবে।";
+      $("live-screen-frame").classList.add("hidden");
+      if (liveFrameUrl) URL.revokeObjectURL(liveFrameUrl);
+      liveFrameUrl = null;
+      $("live-screen-frame").removeAttribute("src");
+      return;
+    }
+    if (response.status === 401 || response.status === 403) {
+      stopLiveViewer();
+      toast("শুধু এই Family-এর Owner অনুমোদিত স্ক্রিন দেখতে পারবেন।", true);
+      return;
+    }
+    if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/jpeg")) {
+      throw Error("Screen service is unavailable (" + response.status + ")");
+    }
+    const jpeg = await response.blob();
+    if (jpeg.size < 100 || jpeg.size > 160000) throw Error("Unexpected screen frame");
+    if (liveScreenUid !== memberId || selected?.id !== familyId) return;
+    const next = URL.createObjectURL(jpeg);
+    const previous = liveFrameUrl;
+    liveFrameUrl = next;
+    $("live-screen-frame").src = next;
+    $("live-screen-frame").classList.remove("hidden");
+    $("live-screen-status").textContent = "লাইভ স্ক্রিন · শেষ ফ্রেম " +
+      new Date().toLocaleTimeString("bn-BD");
+    if (previous) URL.revokeObjectURL(previous);
+  } catch {
+    if (liveScreenUid === memberId) {
+      $("live-screen-status").textContent = "লাইভ স্ক্রিন সার্ভারের সাথে যোগাযোগ হয়নি।";
+    }
+  } finally {
+    liveScreenBusy = false;
+  }
+}
+function openLiveViewer(uid) {
+  if (!selected || selected.role !== "owner" ||
+      !members.some(member => member.uid === uid)) return;
+  stopLiveViewer();
+  liveScreenUid = uid;
+  const member = members.find(m => m.uid === uid);
+  $("screen-live-viewer").classList.remove("hidden");
+  $("live-screen-name").textContent = (member?.displayName || "Family member") + " · Live Screen";
+  $("live-screen-status").textContent = "সদস্যের অনুমোদিত স্ক্রিনের অপেক্ষায়...";
+  liveScreenTimer = setInterval(fetchLiveScreenFrame, 1600);
+  fetchLiveScreenFrame();
+  setPanel("overview");
+  $("screen-live-viewer").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("live-screen-close").addEventListener("click", stopLiveViewer);
+
 function renderDeviceBoards() {
   const home = $("device-board-home");
   const family = $("device-board-family");
@@ -516,6 +602,9 @@ function renderDeviceBoards() {
           '</p>' +
           (position ? '<button type="button" class="btn secondary small board-location" data-board-location="' +
             uid + '">লোকেশন দেখুন</button>' : '') +
+          (selected.role === "owner" ?
+            '<button type="button" class="btn secondary small board-screen" data-board-screen="' +
+              uid + '">লাইভ স্ক্রিন দেখুন</button>' : '') +
           '<div class="board-warning">ফোনের ছবি একটি স্ট্যাটাস লেআউট, আসল লাইভ স্ক্রিন নয়।</div>' +
         '</div>' +
       '</div></article>';
@@ -525,6 +614,9 @@ function renderDeviceBoards() {
   for (const container of [home, family]) {
     if (!container) continue;
     container.innerHTML = body;
+    container.querySelectorAll("[data-board-screen]").forEach(button => {
+      button.addEventListener("click", () => openLiveViewer(button.dataset.boardScreen));
+    });
     container.querySelectorAll("[data-board-location]").forEach(button => {
       button.addEventListener("click", () => {
         const uid = button.dataset.boardLocation;
