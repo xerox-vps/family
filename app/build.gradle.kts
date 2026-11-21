@@ -13,8 +13,8 @@ android {
         applicationId = "com.familyhubs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0-beta"
+        versionCode = 7
+        versionName = "0.4.1-beta"
     }
 
     // CI testing only: explicitly use the stable cached debug keystore.
@@ -58,6 +58,7 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.zxing:core:3.5.4")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 }
 
 kotlin {
