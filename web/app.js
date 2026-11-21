@@ -229,6 +229,7 @@ function renderMembers() {
     ? members.map(m => '<div class="member line"><div class="flex"><span class="avatar">' +
       escapeHtml((m.displayName || "M")[0]?.toUpperCase()) + '</span><div><strong>' +
       escapeHtml(m.displayName || "Member") + '</strong><div class="help">' +
+      escapeHtml(m.relationship || "Family member") + " · " +
       escapeHtml(m.role) + (m.uid === currentUser?.uid ? " · You" : "") +
       '</div></div></div><span class="chip">' +
       (m.sharingEnabled ? "Location opt-in" : "Location private") +
@@ -403,7 +404,7 @@ $("create-family").addEventListener("submit", e => {
     batch.set(f, { ownerUid: currentUser.uid, name, createdAt: serverTimestamp() });
     batch.set(doc(db, "families", f.id, "members", currentUser.uid), {
       uid: currentUser.uid, role: "owner", displayName: (currentUser.displayName || currentUser.email?.split("@")[0] || "Owner").slice(0,80),
-      joinedAt: serverTimestamp(), sharingEnabled: false, inviteToken: ""
+      joinedAt: serverTimestamp(), sharingEnabled: false, inviteToken: "", relationship: "Owner"
     });
     batch.set(doc(db, "users", currentUser.uid, "families", f.id),
       { id:f.id, role:"owner", addedAt: serverTimestamp() });
@@ -419,6 +420,7 @@ $("join-family").addEventListener("submit", e => {
   busy(async () => {
     if (!currentUser) return;
     const code = $("invite-input").value.trim().toLowerCase();
+    const relationship = $("relationship-input").value.trim().slice(0,40) || "Family member";
     if (!/^[a-f0-9]{32}$/.test(code)) throw Error("Invite must be a 32-character hexadecimal code.");
     const inv = await getDoc(doc(db, "invites", code));
     if (!inv.exists()) throw Error("Invite not found or revoked.");
@@ -431,12 +433,14 @@ $("join-family").addEventListener("submit", e => {
     batch.set(memberDoc, {
       uid:currentUser.uid, role:"member",
       displayName:(currentUser.displayName || currentUser.email?.split("@")[0] || "Member").slice(0,80),
-      joinedAt:serverTimestamp(), sharingEnabled:false, inviteToken:code
+      joinedAt:serverTimestamp(), sharingEnabled:false, inviteToken:code,
+      relationship
     });
     batch.set(doc(db, "users", currentUser.uid, "families", fid),
       { id:fid, role:"member", addedAt:serverTimestamp() });
     await batch.commit();
     $("invite-input").value = "";
+    $("relationship-input").value = "";
     sessionStorage.setItem("family-hubs-selected", fid);
     window.history.replaceState(null, "", window.location.pathname);
     toast("You joined the family. Location sharing is OFF.");
