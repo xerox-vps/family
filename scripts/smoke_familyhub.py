@@ -7,6 +7,7 @@ Run on VPS: python3 scripts/smoke_familyhub.py --origin
 """
 import argparse
 import http.client
+import hashlib
 import importlib.util
 import json
 import os
@@ -32,10 +33,10 @@ CASES = [
     ("path-traversal", "app.xeroxhub.site", "/../../etc/passwd", 404, "text/plain", None),
 ]
 
-def request(host: str, port: int, hostname: str, path: str, method: str = "GET"):
+def request(host: str, port: int, hostname: str, path: str, method: str = "GET", extra_headers=None):
     client = http.client.HTTPConnection(host, port, timeout=8)
     try:
-        client.request(method, path, headers={"Host": hostname, "User-Agent": "FamilyHub-DeploymentSmoke/1"})
+        client.request(method, path, headers={"Host": hostname, "User-Agent": "FamilyHub-DeploymentSmoke/1", **(extra_headers or {})})
         response = client.getresponse()
         status = response.status
         headers = {k.lower(): v for k, v in response.getheaders()}
@@ -94,6 +95,46 @@ def run_checks(host: str, port: int, root: Path) -> int:
     except Exception as exc:
         print(f"FAIL reject-static-post: {exc}")
         failures.append("reject-static-post")
+    # Production APK should stream correctly; CI self-host intentionally lacks the binary.
+    apk = root / "downloads" / "FamilyHub-0.3.1-beta.apk"
+    download = "/downloads/FamilyHub-0.3.1-beta.apk"
+    try:
+        status, headers, body = request(host, port, "app.xeroxhub.site", download)
+        if apk.exists():
+            assert status == 200, f"APK HTTP {status}"
+            assert headers["content-type"] == "application/vnd.android.package-archive"
+            assert headers.get("accept-ranges") == "bytes"
+            assert "attachment" in headers.get("content-disposition", "")
+            assert int(headers["content-length"]) == apk.stat().st_size
+            assert hashlib.sha256(body).digest() == hashlib.sha256(apk.read_bytes()).digest(), "APK bytes changed"
+        else:
+            assert status == 503, f"Missing APK unexpectedly returned HTTP {status}"
+        print(f"PASS android-apk-download: HTTP {status}")
+        passed += 1
+    except Exception as exc:
+        print(f"FAIL android-apk-download: {exc}")
+        failures.append("android-apk-download")
+    if apk.exists():
+        try:
+            status, headers, body = request(host, port, "app.xeroxhub.site", download,
+                                            extra_headers={"Range": "bytes=0-1023"})
+            assert status == 206
+            assert body == apk.read_bytes()[:1024]
+            assert headers.get("content-range", "").startswith("bytes 0-1023/")
+            print("PASS apk-resume-range: HTTP 206")
+            passed += 1
+        except Exception as exc:
+            print(f"FAIL apk-resume-range: {exc}")
+            failures.append("apk-resume-range")
+        try:
+            status, headers, _ = request(host, port, "app.xeroxhub.site", download,
+                                          extra_headers={"Range": "bytes=999999999999-"})
+            assert status == 416
+            print("PASS apk-invalid-range: HTTP 416")
+            passed += 1
+        except Exception as exc:
+            print(f"FAIL apk-invalid-range: {exc}")
+            failures.append("apk-invalid-range")
     print(f"Summary: {passed} passed, {len(failures)} failed.")
     return 0 if not failures else 1
 
