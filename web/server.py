@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import json
 import os
+import re
 
 ROOT = Path(os.environ.get("FAMILY_HUBS_WEB_ROOT", "/opt/family-hubs-web"))
 HOSTS = {"xeroxhub.site", "app.xeroxhub.site", "admin.xeroxhub.site"}
@@ -18,6 +19,10 @@ CSP = ("default-src 'self'; "
        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
+APK_FILE = "FamilyHub-0.3.1-beta.apk"
+APK_PATH = "/downloads/" + APK_FILE
+APK_MIME = "application/vnd.android.package-archive"
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "FamilyHubsWeb/0.2"
     sys_version = ""
@@ -26,12 +31,84 @@ class Handler(BaseHTTPRequestHandler):
         # Suppress Python's default request logging to keep those out of journald.
         return
 
+    def serve_apk(self, head_only=False):
+        """Stream the APK and honor HTTP byte ranges for resumable downloads."""
+        file_path = ROOT / "downloads" / APK_FILE
+        if file_path.is_symlink():
+            return self.send_apk_error(503, "APK unavailable")
+        try:
+            stream = file_path.open("rb")
+            size = os.fstat(stream.fileno()).st_size
+            if size < 1024 * 1024:
+                stream.close()
+                return self.send_apk_error(503, "APK unavailable")
+        except OSError:
+            return self.send_apk_error(503, "APK unavailable")
+        with stream:
+            start, end = 0, size - 1
+            raw_range = self.headers.get("Range", "")
+            if raw_range:
+                match = re.fullmatch(r"bytes=(\d*)-(\d*)", raw_range)
+                if not match or (not match.group(1) and not match.group(2)):
+                    return self.send_apk_error(416, "Invalid Range", size=size)
+                first, last = match.group(1), match.group(2)
+                if not first:
+                    suffix = int(last)
+                    if suffix <= 0:
+                        return self.send_apk_error(416, "Invalid Range", size=size)
+                    start = max(0, size - suffix)
+                else:
+                    start = int(first)
+                    if last:
+                        end = min(size - 1, int(last))
+                if start >= size or start > end:
+                    return self.send_apk_error(416, "Invalid Range", size=size)
+            count = end - start + 1
+            self.send_response(206 if raw_range else 200)
+            self.send_header("Content-Type", APK_MIME)
+            self.send_header("Content-Length", str(count))
+            self.send_header("Content-Disposition", 'attachment; filename="' + APK_FILE + '"')
+            self.send_header("Accept-Ranges", "bytes")
+            if raw_range:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            if not head_only:
+                stream.seek(start)
+                remaining = count
+                while remaining:
+                    chunk = stream.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+
+    def send_apk_error(self, status, message, size=None):
+        body = (message + "\n").encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        if size is not None:
+            self.send_header("Content-Range", f"bytes */{size}")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     def do_GET(self): self.respond(head_only=False)
     def do_HEAD(self): self.respond(head_only=True)
     def do_POST(self): self.respond(head_only=False, method_not_allowed=True)
     def respond(self, head_only=False, method_not_allowed=False):
         host = self.headers.get("Host","").split(":")[0].strip().lower().rstrip(".")
         path = urlsplit(self.path).path
+        if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path == APK_PATH:
+            return self.serve_apk(head_only=head_only)
         status, body, content_type = 404, b"Not found\n", "text/plain; charset=utf-8"
         if method_not_allowed:
             status, body = 405, b"Method not allowed\n"
