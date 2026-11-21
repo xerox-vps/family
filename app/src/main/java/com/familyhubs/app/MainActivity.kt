@@ -1128,16 +1128,34 @@ class MainActivity : ComponentActivity() {
                         color = TextMuted, style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Button(
-                    onClick = ::requestLiveSharing,
-                    enabled = !loading && mine != null && !runningLive,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (runningLive) "লাইভ লোকেশন চলছে" else "লাইভ লোকেশন চালু করুন") }
-                OutlinedButton(
-                    onClick = ::requestShareOnce,
-                    enabled = !loading && mine != null && !runningLive,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("লোকেশন একবার শেয়ার করুন") }
+                if (runningLive) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = GreenSoft),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null,
+                                tint = Lime)
+                            Text("লাইভ লোকেশন চলছে", color = Ink,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = ::requestLiveSharing,
+                        enabled = !loading && mine != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("লাইভ লোকেশন চালু করুন") }
+                    OutlinedButton(
+                        onClick = ::requestShareOnce,
+                        enabled = !loading && mine != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("লোকেশন একবার শেয়ার করুন") }
+                }
                 if (mine?.sharingEnabled == true) {
                     OutlinedButton(
                         onClick = ::stopSharing, enabled = !loading,
