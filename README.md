@@ -92,6 +92,15 @@ required. Test Google login on a real Android device after the next APK
 build. For a release APK, register the release-signing key separately and
 replace debug-only certificate references in App Links.
 
+## Direct Android Beta download
+
+- **Website:** https://app.xeroxhub.site
+- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.3.1-beta.apk
+- **Version:** `0.3.1-beta` (`versionCode=4`), `com.familyhubs.app`, Android 8.0+.
+- **Size:** 22,482,537 bytes; **SHA-256:** `35e5f124a4463b414b9a8149ae4c4c4b36be110be34caabcbf7f78aa8b534f47`.
+- **Verification:** GitHub Actions [successful run](https://github.com/xerox-vps/family/actions/runs/44887259633) produced the APK; VPS file SHA-256 matched the extracted artifact, and Web origin smoke checks validated download bytes plus HTTP 206 resume.
+- **Distribution:** debug-signed tester build only; not a Play Store or signed production release. Web Google OAuth authorized domains are still not configured and device-level login/safety tests remain necessary.
+
 ## Android APK on a phone
 
 1. Open the `Android debug APK` workflow in GitHub Actions.
