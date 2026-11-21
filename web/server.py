@@ -19,7 +19,8 @@ CSP = ("default-src 'self'; "
        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
-APK_FILE = "FamilyHub-0.3.1-beta.apk"
+APK_FILE = "FamilyHub-0.3.2-beta.apk"
+LEGACY_APK_FILE = "FamilyHub-0.3.1-beta.apk"
 APK_PATH = "/downloads/" + APK_FILE
 APK_MIME = "application/vnd.android.package-archive"
 
@@ -31,9 +32,9 @@ class Handler(BaseHTTPRequestHandler):
         # Suppress Python's default request logging to keep those out of journald.
         return
 
-    def serve_apk(self, head_only=False):
+    def serve_apk(self, filename=APK_FILE, head_only=False):
         """Stream the APK and honor HTTP byte ranges for resumable downloads."""
-        file_path = ROOT / "downloads" / APK_FILE
+        file_path = ROOT / "downloads" / filename
         if file_path.is_symlink():
             return self.send_apk_error(503, "APK unavailable")
         try:
@@ -67,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(206 if raw_range else 200)
             self.send_header("Content-Type", APK_MIME)
             self.send_header("Content-Length", str(count))
-            self.send_header("Content-Disposition", 'attachment; filename="' + APK_FILE + '"')
+            self.send_header("Content-Disposition", 'attachment; filename="' + filename + '"')
             self.send_header("Accept-Ranges", "bytes")
             if raw_range:
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
@@ -107,8 +108,8 @@ class Handler(BaseHTTPRequestHandler):
     def respond(self, head_only=False, method_not_allowed=False):
         host = self.headers.get("Host","").split(":")[0].strip().lower().rstrip(".")
         path = urlsplit(self.path).path
-        if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path == APK_PATH:
-            return self.serve_apk(head_only=head_only)
+        if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path in (APK_PATH, "/downloads/" + LEGACY_APK_FILE):
+            return self.serve_apk(filename=path.rsplit("/", 1)[-1], head_only=head_only)
         status, body, content_type = 404, b"Not found\n", "text/plain; charset=utf-8"
         if method_not_allowed:
             status, body = 405, b"Method not allowed\n"
