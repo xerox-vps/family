@@ -95,11 +95,11 @@ replace debug-only certificate references in App Links.
 ## Direct Android Beta download
 
 - **Website:** https://app.xeroxhub.site
-- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.4.0-beta.apk
-- **Version:** `0.4.0-beta` (`versionCode=6`), `com.familyhubs.app`, Android 8.0+.
-- **Size:** 22,960,607 bytes. **SHA-256:** `f38e7cc0da36a95b94cd1381adb60e57210bd59b3cbdb1040ae942c43e7fe78b`.
-- **Verified build:** [GitHub Actions #44892439648](https://github.com/xerox-vps/family/actions/runs/44892439648); VPS APK bytes match the build artifact SHA-256.
-- **New:** user-started foreground live GPS, Android notification to stop sharing, opt-in OpenStreetMap previews for owner/member, TikTok/Instagram/Facebook/YouTube daily app usage, local usage warnings and manual Reels/Shorts tally.
+- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.4.1-beta.apk
+- **Version:** `0.4.1-beta` (`versionCode=7`), `com.familyhubs.app`, Android 8.0+.
+- **Size:** 23,543,055 bytes. **SHA-256:** `1d8b246f437f6f5c6b55927226c618f3f76c7df1cf97ceeff9db1a4ca62f507a`.
+- **Verified build:** [GitHub Actions #44894176682](https://github.com/xerox-vps/family/actions/runs/44894176682); VPS APK bytes match the build artifact SHA-256.
+- **New:** native OpenStreetMap preview (no WebView embed), shared-location marker with map updates, clear active sharing indicator and last-GPS-fix freshness, optional external Map fallback; prior app usage, warnings and consented foreground GPS remain.
 - **Privacy:** member opt-in only. App usage and clip counters stay on the member's device, not in Firestore. Location requires explicit location and notification permissions and is stale-labeled after two minutes.
 - **Limits:** Reels counts are **not automatically detected**. The Android Usage Access API reports app usage time, not per-video watch count. Local usage warnings are approximate and can be delayed by Android battery optimizations; cross-device parental warnings are not implemented.
 - **Distribution:** debug-signed Beta, not a production Play Store release. Test live GPS, notification permissions and two-phone Family Join on actual devices before relying on it.
