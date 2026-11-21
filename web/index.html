@@ -574,6 +574,14 @@ footer{border-color:#e4eee8;color:#6d8c7c}
  .apk-download-copy h2{font-size:17px}
 }
 
+
+/* Guided invitation onboarding on both logged-out and logged-in screens. */
+.invite-flow-note{background:#e7f7ec;border:1px solid #9dceb0;color:#174932;border-radius:13px;padding:13px 15px;margin:12px 0}
+.invite-flow-note strong{display:block;color:#005f3f;font-weight:800;font-size:14px}
+.invite-flow-note p{color:#355f47;margin:7px 0 0;font-size:12px;line-height:1.65}
+.invite-flow-note.hidden{display:none!important}
+#join-family-card{scroll-margin-top:85px}
+
 </style>
 </head>
 <body>
@@ -640,6 +648,10 @@ footer{border-color:#e4eee8;color:#6d8c7c}
       <div id="auth-panel" class="panel">
         <div class="eyebrow">FAMILY HUB ACCOUNT</div>
         <h2 id="auth-title">আপনার অ্যাকাউন্টে লগইন করুন</h2>
+        <div id="invite-auth-note" class="invite-flow-note hidden" role="status">
+          <strong>Family Invitation পাওয়া গেছে</strong>
+          <p>পরিবারে যোগ দিতে নিজের অ্যাকাউন্টে লগইন করুন বা নতুন অ্যাকাউন্ট খুলুন। লগইনের পরে Invite Code আগে থেকেই বসানো থাকবে।</p>
+        </div>
         <div class="tabs"><button id="tab-login" type="button" class="active">লগইন</button><button id="tab-register" type="button">অ্যাকাউন্ট খুলুন</button></div>
         <form id="auth-form">
           <div><label for="email">ইমেইল ঠিকানা</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></div>
@@ -679,7 +691,11 @@ footer{border-color:#e4eee8;color:#6d8c7c}
               <div class="section-head"><h2>আমার পরিবার</h2><span class="mini">Choose one</span></div>
               <div id="family-list" class="stack"><div class="empty">No families yet. Create or join one below.</div></div>
             </div>
-            <div class="card">
+            <div class="card" id="join-family-card">
+              <div id="invite-join-note" class="invite-flow-note hidden" role="status">
+                <strong>আপনাকে Family-তে আমন্ত্রণ জানানো হয়েছে</strong>
+                <p>Invite Code বসানো হয়েছে। সম্পর্ক লিখে <b>পরিবারে যুক্ত হন</b> চাপুন। আপনার অনুমতি ছাড়া লোকেশন শেয়ার হবে না।</p>
+              </div>
               <h2>পরিবার তৈরি করুন</h2><p class="small-txt">নিজের প্রাইভেট Family Group তৈরি করুন।</p>
               <form id="create-family"><label for="family-name">পরিবারের নাম</label><input id="family-name" maxlength="80" required placeholder="আমাদের পরিবার"><button class="btn" type="submit">পরিবার তৈরি করুন</button></form>
               <div class="rule"></div>
