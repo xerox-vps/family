@@ -582,6 +582,18 @@ footer{border-color:#e4eee8;color:#6d8c7c}
 .invite-flow-note.hidden{display:none!important}
 #join-family-card{scroll-margin-top:85px}
 
+
+/* Deliberately opt-in third-party map preview: no map request until a user clicks Load. */
+.map-preview-panel{margin-top:16px;padding:14px;border:1px solid #c5dfce;border-radius:14px;background:#f7fcf8}
+.map-preview-panel .line{gap:10px}
+.map-preview-panel .line strong{color:#145339;font-size:14px}
+.map-preview-panel .help{margin:7px 0}
+.map-privacy-info{font-size:11px;color:#6d705b;line-height:1.5;margin:8px 0}
+.map-preview-frame{display:block;width:100%;height:290px;border:1px solid #c8dbcf;border-radius:12px;margin-top:9px}
+.map-preview-frame.hidden{display:none!important}
+.map-member-button{white-space:normal;text-align:left}
+.location-fresh{color:#007e4f;font-weight:700}
+.location-stale{color:#ad6424;font-weight:700}
 </style>
 </head>
 <body>
@@ -735,8 +747,16 @@ footer{border-color:#e4eee8;color:#6d8c7c}
               <div class="notice">ওয়েব ব্রাউজার বন্ধ থাকলে background tracking হয় না।</div>
             </div>
             <div class="card">
-              <h2>পরিবারের শেয়ার করা লোকেশন</h2><p class="help">প্রতিটি সদস্যের সম্মতি প্রয়োজন। Map খুললে Google Maps-এ যাবে।</p>
-              <div id="shared-locations" class="stack"><div class="empty">No shared locations</div></div>
+              <h2>পরিবারের শেয়ার করা লোকেশন</h2>
+              <p class="help">অনুমতি দেওয়া সদস্যের সাম্প্রতিক অবস্থান দেখাবে। ২ মিনিটের পুরোনো অবস্থানকে Live বলা হবে না।</p>
+              <div id="shared-locations" class="stack"><div class="empty">এখনো কোনো লোকেশন নেই।</div></div>
+              <div id="map-preview-panel" class="map-preview-panel hidden" aria-live="polite">
+                <div class="line"><strong id="map-preview-name">লোকেশন প্রিভিউ</strong><button id="map-preview-close" type="button" class="btn secondary small">বন্ধ করুন</button></div>
+                <p id="map-preview-meta" class="help">সদস্যের শেষ শেয়ার করা অবস্থান</p>
+                <p class="map-privacy-info">মানচিত্র চালু করলে নির্বাচিত স্থানাঙ্ক OpenStreetMap-এ পাঠানো হবে। মানচিত্র শুধু আপনার ক্লিকের পর লোড হয়।</p>
+                <button id="map-preview-load" type="button" class="btn small">মানচিত্র লোড করুন</button>
+                <iframe id="map-preview-frame" class="map-preview-frame hidden" title="সম্মতিতে শেয়ার করা সদস্যের মানচিত্র" referrerpolicy="no-referrer" loading="lazy" sandbox="allow-scripts allow-same-origin"></iframe>
+              </div>
             </div>
           </div>
         </div>
