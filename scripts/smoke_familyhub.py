@@ -97,8 +97,8 @@ def run_checks(host: str, port: int, root: Path) -> int:
         print(f"FAIL reject-static-post: {exc}")
         failures.append("reject-static-post")
     # Production APK should stream correctly; CI self-host intentionally lacks the binary.
-    apk = root / "downloads" / "FamilyHub-0.4.3-beta.apk"
-    download = "/downloads/FamilyHub-0.4.3-beta.apk"
+    apk = root / "downloads" / "FamilyHub-0.5.0-beta.apk"
+    download = "/downloads/FamilyHub-0.5.0-beta.apk"
     try:
         status, headers, body = request(host, port, "app.xeroxhub.site", download)
         if apk.exists():
