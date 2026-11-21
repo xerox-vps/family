@@ -3,11 +3,13 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from screen_relay import PATH_PATTERN, ScreenRelay
 import json
 import os
 import re
 
 ROOT = Path(os.environ.get("FAMILY_HUBS_WEB_ROOT", "/opt/family-hubs-web"))
+SCREEN_RELAY = ScreenRelay(ROOT)
 HOSTS = {"xeroxhub.site", "app.xeroxhub.site", "admin.xeroxhub.site"}
 ASSETS = {"/": ("index.html","text/html; charset=utf-8"),"/index.html": ("index.html","text/html; charset=utf-8"),"/app.js": ("app.js","application/javascript; charset=utf-8"), "/admin.js": ("admin.js","application/javascript; charset=utf-8"), "/vendor/qrcode.min.js": ("vendor/qrcode.min.js","application/javascript; charset=utf-8"), "/.well-known/assetlinks.json": (".well-known/assetlinks.json","application/json; charset=utf-8")}
 CSP = ("default-src 'self'; "
@@ -105,9 +107,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self): self.respond(head_only=False)
     def do_HEAD(self): self.respond(head_only=True)
     def do_POST(self): self.respond(head_only=False, method_not_allowed=True)
+    def do_DELETE(self): self.respond(head_only=False, method_not_allowed=True)
     def respond(self, head_only=False, method_not_allowed=False):
         host = self.headers.get("Host","").split(":")[0].strip().lower().rstrip(".")
         path = urlsplit(self.path).path
+        # Only the app origin exposes the opt-in, authenticated screen relay.
+        # All other routes keep the existing strict static-server behavior.
+        relay_route = PATH_PATTERN.fullmatch(path)
+        if host == "app.xeroxhub.site" and relay_route:
+            return SCREEN_RELAY.handle(
+                self, relay_route.group(1), relay_route.group(2), self.command
+            )
         known_apks = {APK_PATH} | {"/downloads/" + old for old in LEGACY_APK_FILES}
         if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path in known_apks:
             return self.serve_apk(filename=path.rsplit("/", 1)[-1], head_only=head_only)
