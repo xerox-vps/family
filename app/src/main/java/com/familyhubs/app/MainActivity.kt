@@ -6,6 +6,7 @@ import android.app.usage.UsageStatsManager
 import android.os.Process
 import android.provider.Settings
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -41,6 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -58,9 +60,16 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -1424,6 +1433,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        val familyId = selected?.id
+        if (selected?.role == "owner" && familyId != null) {
+            var showLive by remember(familyId, member.uid) { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = { showLive = !showLive }, modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showLive) "লাইভ স্ক্রিন দেখা বন্ধ করুন"
+                    else "সদস্যের লাইভ স্ক্রিন দেখুন")
+            }
+            if (showLive) {
+                OwnerLiveScreenPreview(familyId, member.uid)
+            }
+        }
         EmptyMessage("লোকেশন, স্ক্রিন বা ডিভাইসের অনুমতি সদস্য নিজে নিয়ন্ত্রণ করেন।")
     }
 
@@ -2094,6 +2117,141 @@ private fun DeviceBoardCard(
                     ) { Text("লোকেশন") }
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * Owner-only live JPEG preview inside the Android Device Board detail.
+ * Uses a Firebase ID token over HTTPS. Never stores screenshots in files.
+ * The relay serves a frame only if Firestore confirms actual family owner.
+ * This Composable polls only while the owner explicitly opens the viewer.
+ */
+@Composable
+private fun OwnerLiveScreenPreview(familyId: String, memberUid: String) {
+    var frame by remember(familyId, memberUid) { mutableStateOf<Bitmap?>(null) }
+    var message by remember(familyId, memberUid) {
+        mutableStateOf("সদস্যের Screen Share চালুর অপেক্ষায়।")
+    }
+    LaunchedEffect(familyId, memberUid) {
+        while (true) {
+            try {
+                val token = suspendCoroutine<String?> { continuation ->
+                    val user = FirebaseAuth.getInstance().currentUser
+                    if (user == null) continuation.resume(null)
+                    else user.getIdToken(false).addOnCompleteListener { task ->
+                        continuation.resume(
+                            if (task.isSuccessful) task.result?.token else null
+                        )
+                    }
+                }
+                if (token == null) {
+                    message = "Viewer authentication নেই।"
+                    frame = null
+                } else {
+                    val result = withContext(Dispatchers.IO) {
+                        val connection = URL(
+                            "https://app.xeroxhub.site/api/screen/$familyId/$memberUid"
+                        ).openConnection() as HttpURLConnection
+                        try {
+                            connection.requestMethod = "GET"
+                            connection.instanceFollowRedirects = false
+                            connection.connectTimeout = 7_000
+                            connection.readTimeout = 7_000
+                            connection.setRequestProperty("Authorization", "Bearer $token")
+                            connection.setRequestProperty("Cache-Control", "no-store")
+                            val code = connection.responseCode
+                            if (code == 200 &&
+                                connection.contentType?.startsWith("image/jpeg") == true) {
+                                val stream = ByteArrayOutputStream(80_000)
+                                connection.inputStream.use { source ->
+                                    val block = ByteArray(8192)
+                                    while (stream.size() < 160_001) {
+                                        val count = source.read(block)
+                                        if (count < 0) break
+                                        if (stream.size() + count > 160_000) break
+                                        stream.write(block, 0, count)
+                                    }
+                                }
+                                val bytes = stream.toByteArray()
+                                if (bytes.size in 100..160_000) {
+                                    Pair(code, BitmapFactory.decodeByteArray(
+                                        bytes, 0, bytes.size
+                                    ))
+                                } else Pair(503, null)
+                            } else Pair(code, null)
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                    when (result.first) {
+                        200 -> {
+                            frame = result.second
+                            message = if (frame == null) "ফ্রেম ডিকোড করা যায়নি।"
+                                else "লাইভ স্ক্রিন · সাম্প্রতিক ফ্রেম"
+                        }
+                        204 -> {
+                            frame = null
+                            message = "স্ক্রিন শেয়ার বন্ধ, অথবা নতুন ফ্রেম আসেনি।"
+                        }
+                        401, 403 -> {
+                            frame = null
+                            message = "শুধু Family Owner লাইভ স্ক্রিন দেখতে পারবেন।"
+                        }
+                        else -> {
+                            frame = null
+                            message = "লাইভ স্ক্রিন সংযোগ পাওয়া যায়নি।"
+                        }
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                frame = null
+                message = "নেটওয়ার্ক বা Screen Relay কাজ করছে না।"
+            }
+            delay(1600L)
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(
+            Modifier.fillMaxWidth().padding(15.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Opt-in Live Screen", color = Ink,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold)
+            Box(
+                Modifier.width(225.dp).height(420.dp)
+                    .background(Color(0xFF1B3325), RoundedCornerShape(24.dp))
+                    .padding(9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val bmp = frame
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Family member's consented live screen",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.Smartphone, contentDescription = null,
+                        modifier = Modifier.size(54.dp),
+                        tint = Color(0xFFE3F4E9)
+                    )
+                }
+            }
+            Text(message, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(
+                "সদস্যের ফোনে Screen Share অনুমতি দিলে তবেই স্ক্রিন দেখা যাবে। " +
+                "এখানে ভিডিও বা স্ক্রিনশট সংরক্ষণ করা হয় না।",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
         }
     }
 }
