@@ -1175,6 +1175,10 @@ class MainActivity : ComponentActivity() {
             }, modifier = Modifier.fillMaxWidth()) {
                 Text("Usage Access Settings")
             }
+            OutlinedButton(
+                onClick = { refresh += 1 },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("অনুমতি আবার পরীক্ষা করুন") }
         } else {
             OutlinedButton(onClick = { refresh += 1 },
                 modifier = Modifier.fillMaxWidth()) { Text("রিফ্রেশ") }
