@@ -99,6 +99,8 @@ class MainActivity : ComponentActivity() {
     private var tab by mutableIntStateOf(0)
     private var detailMemberUid by mutableStateOf<String?>(null)
     private var showUsage by mutableStateOf(false)
+    private var requestContinuousLocation by mutableStateOf(false)
+    private var locationServiceRevision by mutableIntStateOf(0)
     private var familyListener: ListenerRegistration? = null
     private var memberListener: ListenerRegistration? = null
     private var sosListener: ListenerRegistration? = null
@@ -109,8 +111,11 @@ class MainActivity : ComponentActivity() {
     private val requestLocationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions.values.any { it }) sharePositionOnce()
-        else info = "Location permission was denied. Nothing was shared."
+        val continuous = requestContinuousLocation
+        requestContinuousLocation = false
+        if (permissions.values.any { it }) {
+            if (continuous) startLiveLocationWithConsent() else sharePositionOnce()
+        } else info = "Location permission denied; nothing was shared."
     }
 
     private val authListener = FirebaseAuth.AuthStateListener { instance ->
@@ -346,7 +351,64 @@ class MainActivity : ComponentActivity() {
     private fun stopSharing() {
         val user = firebaseAuth.currentUser ?: return
         val family = selected ?: return
-        perform { done -> familyRepo.setSharing(family.id, user.uid, false, done) }
+        if (LiveLocationService.isRunningFor(family.id, user.uid)) {
+            LiveLocationService.stop(this)
+            locationServiceRevision += 1
+            info = "লাইভ লোকেশন বন্ধ হচ্ছে; সংরক্ষিত অবস্থান মুছে দেওয়া হবে।"
+        } else {
+            perform { done -> familyRepo.setSharing(family.id, user.uid, false, done) }
+        }
+    }
+
+    private fun requestLiveSharing() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        if (members.none { it.uid == user.uid }) {
+            info = "প্রথমে নিজের Family membership সম্পূর্ণ করুন।"
+            return
+        }
+        val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestContinuousLocation = true
+            requestLocationPermission.launch(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ))
+        } else startLiveLocationWithConsent()
+    }
+
+    private fun startLiveLocationWithConsent() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val canUseGps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED &&
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        if (!canUseGps && !manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            info = "ফোনের Location Settings চালু করুন।"
+            return
+        }
+        loading = true
+        info = "Foreground notification-সহ লাইভ লোকেশন চালুর অনুরোধ করা হচ্ছে..."
+        familyRepo.setSharing(family.id, user.uid, true) { result ->
+            loading = false
+            if (result.isFailure) {
+                info = result.exceptionOrNull()?.localizedMessage ?: "Permission not granted"
+                return@setSharing
+            }
+            try {
+                // Call from the user's visible Activity (Android 14+ FGS restriction).
+                LiveLocationService.start(this, family.id, user.uid)
+                locationServiceRevision += 1
+                info = "লাইভ লোকেশন চালু হচ্ছে। Notification থেকে যেকোনো সময় বন্ধ করতে পারবেন।"
+            } catch (error: Exception) {
+                familyRepo.setSharing(family.id, user.uid, false) { }
+                info = error.localizedMessage ?: "Foreground location চালু করা যায়নি"
+            }
+        }
     }
 
     private fun requestShareOnce() {
@@ -474,12 +536,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun signOut() {
-        firebaseAuth.signOut()
-        verificationId = null
-        info = "Signed out"
-        lifecycleScope.launch {
-            runCatching { credentials.clearCredentialState(ClearCredentialStateRequest()) }
+        val family = selected
+        val user = firebaseAuth.currentUser
+        fun finish() {
+            firebaseAuth.signOut()
+            verificationId = null
+            info = "Signed out"
+            lifecycleScope.launch {
+                runCatching { credentials.clearCredentialState(ClearCredentialStateRequest()) }
+            }
         }
+        if (family != null && user != null &&
+            LiveLocationService.isRunningFor(family.id, user.uid)) {
+            LiveLocationService.stop(this)
+            locationServiceRevision += 1
+            // First revoke consent while authenticated, then complete sign-out.
+            familyRepo.setSharing(family.id, user.uid, false) { finish() }
+        } else finish()
     }
 
     private fun googleSignIn() {
@@ -956,9 +1029,24 @@ class MainActivity : ComponentActivity() {
                     color = if (mine?.sharingEnabled == true) Lime else TextMuted,
                     fontWeight = FontWeight.Bold
                 )
+                val runningLive = LiveLocationService.isRunningFor(family.id, user.uid)
+                // This state bump forces a refresh after the service is requested.
+                val uiRevision = locationServiceRevision
+                Text(
+                    if (runningLive) "Live update চালু · প্রতি প্রায় ২০ সেকেন্ডে"
+                    else if (mine?.sharingEnabled == true) "আগের লোকেশন শেয়ার করা আছে"
+                    else "Live sharing বন্ধ",
+                    color = if (runningLive) Lime else TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Button(
+                    onClick = ::requestLiveSharing,
+                    enabled = !loading && mine != null && !runningLive,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("লাইভ লোকেশন চালু করুন") }
+                OutlinedButton(
                     onClick = ::requestShareOnce,
-                    enabled = !loading && mine != null,
+                    enabled = !loading && mine != null && !runningLive,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("লোকেশন একবার শেয়ার করুন") }
                 if (mine?.sharingEnabled == true) {
@@ -967,8 +1055,11 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("লোকেশন শেয়ার বন্ধ করুন") }
                 }
-                Text("Android Beta-তে একবার শেয়ার হয়। Background/live tracking এখনো চালু নয়।",
-                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Text(
+                    "Live sharing শুধু আপনার হাতে চালু হয়; চলার সময় Android-এ স্থায়ী notification " +
+                        "থাকবে। Notification থেকে Stop করা যায়। Location বন্ধ করলে সর্বশেষ অবস্থান মুছে যাবে।",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted
+                )
             }
         }
         if (family.role == "owner") {
@@ -984,8 +1075,11 @@ class MainActivity : ComponentActivity() {
                         Text(
                             if (point == null) "লোকেশনের আপডেটের অপেক্ষায়"
                             else String.format(
-                                Locale.US, "%.5f, %.5f (±%.0f m)",
-                                point.lat, point.lng, point.accuracy
+                                Locale.US, "%.5f, %.5f (±%.0f m) · %s",
+                                point.lat, point.lng, point.accuracy,
+                                if (point.updatedAt != null &&
+                                    System.currentTimeMillis() - point.updatedAt.time <= 120_000L
+                                ) "সাম্প্রতিক" else "পুরোনো লোকেশন"
                             ),
                             color = TextMuted, style = MaterialTheme.typography.bodySmall
                         )
