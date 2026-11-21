@@ -63,6 +63,33 @@ Firestore paths:
 ```
 Firestore is deny-by-default; members cannot enable another member's location sharing. Invites require an active authenticated account; the code is a secret and must be shared privately. Family owner reads only opt-in locations. Clearing consent deletes the last published location.
 
+## Android Google Sign-In: CLI OAuth fingerprint synchronization
+
+**Current blocker:** The tracked `app/google-services.json` contains an Android OAuth
+SHA-1 different from the signing key of the GitHub Actions APK. Google Sign-In
+may fail even though the APK compiles and the Google provider is enabled.
+
+The project owner can complete the *debug-only* setup from the authenticated
+Cloud Shell session, without sharing tokens or service-account credentials:
+
+```bash
+cd ~/family
+git pull --ff-only
+bash scripts/sync-firebase-android-oauth.sh
+git diff -- app/google-services.json
+git add app/google-services.json
+git commit -m "Refresh Firebase OAuth for current CI debug signing certificate"
+git push
+```
+
+The script registers the CI SHA-1 and SHA-256 to Firebase Android App
+`1:481145837343:android:d6934f1f16cf1e66d5422a`, downloads the
+official Firebase Android SDK config and validates its project/package/CI
+SHA-1 before updating the repository file. Firebase CLI authorization is
+required. Test Google login on a real Android device after the next APK
+build. For a release APK, register the release-signing key separately and
+replace debug-only certificate references in App Links.
+
 ## Android APK on a phone
 
 1. Open the `Android debug APK` workflow in GitHub Actions.
