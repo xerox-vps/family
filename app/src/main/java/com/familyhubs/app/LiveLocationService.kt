@@ -100,7 +100,9 @@ class LiveLocationService : Service() {
         }
 
         override fun onProviderDisabled(provider: String) {
-            if (provider == LocationManager.GPS_PROVIDER &&
+            // Both GPS and network providers may be toggled independently.
+            // Never keep a location foreground service running without a usable provider.
+            if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
                 !locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 stopAndRevoke()
             }
@@ -238,6 +240,35 @@ class LiveLocationService : Service() {
         listening = true
         activeFamily = fid
         activeUser = uid
+
+        // Request a fresh first fix immediately, instead of relying on the
+        // periodic callback to produce the initial location update.
+        // The shared listener still enforces auth, consent, freshness and the
+        // upload interval. A null/unavailable fix is not uploaded.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val quickProvider = when {
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+                    LocationManager.NETWORK_PROVIDER
+                fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                    LocationManager.GPS_PROVIDER
+                else -> null
+            }
+            if (quickProvider != null) {
+                try {
+                    locationManager.getCurrentLocation(quickProvider, null, mainExecutor) { fix ->
+                        if (fix != null && !stopping &&
+                            familyId == fid && userId == uid) {
+                            listener.onLocationChanged(fix)
+                        }
+                    }
+                } catch (_: SecurityException) {
+                    stopAndRevoke()
+                } catch (_: IllegalArgumentException) {
+                    // Periodic location updates remain active if this provider
+                    // declines an immediate fix.
+                }
+            }
+        }
     }
 
     private fun stopAndRevoke() {
