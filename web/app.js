@@ -1,0 +1,505 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
+  signInWithEmailAndPassword, sendPasswordResetEmail, GoogleAuthProvider,
+  signInWithPopup, signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  getFirestore, collection, doc, getDoc, setDoc, addDoc,
+  updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy,
+  limit, serverTimestamp, Timestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+// Public Firebase client configuration. This is not an admin credential.
+// Web Firebase Authentication uses the project API key and auth domain.
+const firebaseConfig = {
+  apiKey: "AIzaSyAXoEebhfJNT-Ogb5KfC3PsKEXRkTNSnEc",
+  authDomain: "familyhubst.firebaseapp.com",
+  projectId: "familyhubst"
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+const $ = id => document.getElementById(id);
+const escapeHtml = text => String(text ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+);
+const niceDate = stamp => {
+  try { return stamp?.toDate?.().toLocaleString() || "Just now"; }
+  catch { return "Recently"; }
+};
+const errorText = error => {
+  const code = String(error?.code || "");
+  if (code === "permission-denied" || code.includes("permission-denied")) {
+    $("rules-warning").classList.remove("hidden");
+    return "Firestore blocked this action. Family security rules are not yet published.";
+  }
+  const messages = {
+    "auth/unauthorized-domain": "This domain must be added in Firebase Authentication > Settings > Authorized domains.",
+    "auth/invalid-credential": "Incorrect email or password.",
+    "auth/email-already-in-use": "This email already has an account.",
+    "auth/weak-password": "Please use a stronger password.",
+    "auth/popup-blocked": "Browser blocked the Google sign-in popup.",
+    "auth/popup-closed-by-user": "Google sign-in was closed.",
+    "auth/network-request-failed": "Network unavailable. Check your connection.",
+    "auth/operation-not-allowed": "This sign-in method must be enabled in Firebase."
+  };
+  return messages[code] || error?.message?.slice(0, 200) || "Something went wrong.";
+};
+const toast = (message, error = false) => {
+  const element = $("toast");
+  element.textContent = message;
+  element.classList.remove("hidden");
+  element.classList.toggle("error", !!error);
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => element.classList.add("hidden"), 6000);
+};
+const busy = async action => {
+  $("loading").classList.remove("hidden");
+  try { await action(); }
+  catch(e) { console.error("Family Hubs operation failed:", e?.code || e?.name); toast(errorText(e), true); }
+  finally { $("loading").classList.add("hidden"); }
+};
+
+let currentUser = null;
+let families = [];
+let selected = null;
+let members = [];
+let locationMap = new Map();
+let currentInvite = null;
+let watchId = null;
+let lastPositionSent = 0;
+let unsubIndex = null, unsubMembers = null, unsubSos = null;
+let unsubLocations = [];
+let mode = "login";
+let currentPanel = "overview";
+
+function stopListeners() {
+  unsubIndex?.(); unsubMembers?.(); unsubSos?.();
+  unsubIndex = unsubMembers = unsubSos = null;
+  unsubLocations.forEach(fn => fn());
+  unsubLocations = [];
+  stopWatchOnly();
+  families = [];
+  selected = null;
+  members = [];
+  locationMap.clear();
+  currentInvite = null;
+}
+function stopWatchOnly() {
+  if (watchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(watchId);
+  }
+  watchId = null;
+}
+function setPanel(panel) {
+  currentPanel = panel;
+  for (const tab of ["overview", "members", "safety", "account"]) {
+    $(tab + "-panel").classList.toggle("hidden", panel !== tab);
+    const item = document.querySelector('[data-nav="' + tab + '"]');
+    item?.classList.toggle("active", panel === tab);
+  }
+  if (panel === "members" || panel === "safety") renderSelection();
+}
+function displayAuthUser(user) {
+  $("auth").classList.toggle("hidden", !!user);
+  $("app").classList.toggle("hidden", !user);
+  $("logout").classList.toggle("hidden", !user);
+  if (!user) return;
+  $("hello").textContent = user.displayName?.trim()?.split(" ")[0]
+    ? "Welcome, " + user.displayName.trim().split(" ")[0] : "Welcome to Family Hubs";
+  $("user-label").textContent = user.email || user.phoneNumber || "Signed-in member";
+  $("account-email").textContent = "Email: " + (user.email || "Not linked");
+  $("account-uid").textContent = "User ID: " + user.uid;
+  if (user.email && !user.emailVerified) {
+    toast("Email not verified yet. You can verify it from your email.");
+  }
+}
+async function ensureProfile(user) {
+  const ref = doc(db, "users", user.uid);
+  const data = await getDoc(ref);
+  if (!data.exists()) {
+    await setDoc(ref, {
+      uid: user.uid,
+      displayName: (user.displayName || user.email?.split("@")[0] || "Member").trim().slice(0, 80),
+      createdAt: serverTimestamp()
+    });
+  }
+}
+
+async function loadFamilyIndex(user) {
+  unsubIndex?.();
+  unsubIndex = onSnapshot(collection(db, "users", user.uid, "families"), async snap => {
+    const previous = selected?.id;
+    const entries = await Promise.all(snap.docs.map(async index => {
+      try {
+        const family = await getDoc(doc(db, "families", index.id));
+        return family.exists() ? { id: index.id, ...family.data(), role: index.data().role } : null;
+      } catch { return null; }
+    }));
+    if (currentUser?.uid !== user.uid) return;
+    families = entries.filter(Boolean);
+    selected = families.find(f => f.id === previous)
+      || families.find(f => f.id === sessionStorage.getItem("family-hubs-selected"))
+      || families[0] || null;
+    renderFamilies();
+    await selectFamily(selected?.id || null);
+  }, err => toast(errorText(err), true));
+}
+
+function renderFamilies() {
+  $("count-families").textContent = String(families.length);
+  $("family-list").innerHTML = families.length
+    ? families.map(f => '<button class="family ' + (selected?.id === f.id ? "active" : "") +
+      '" data-family="' + escapeHtml(f.id) + '"><span><strong>' + escapeHtml(f.name) +
+      '</strong><br><span class="help">' + escapeHtml(f.role) +
+      '</span></span><span aria-hidden="true">→</span></button>').join("")
+    : '<div class="empty">No families yet. Create your first private group.</div>';
+  $("family-list").querySelectorAll("[data-family]").forEach(btn => {
+    btn.addEventListener("click", () => selectFamily(btn.dataset.family));
+  });
+}
+
+function ownMember() { return members.find(m => m.uid === currentUser?.uid); }
+
+async function selectFamily(id) {
+  unsubMembers?.(); unsubMembers = null;
+  unsubSos?.(); unsubSos = null;
+  unsubLocations.forEach(fn => fn()); unsubLocations = [];
+  locationMap.clear(); members = [];
+  selected = families.find(f => f.id === id) || null;
+  if (selected) sessionStorage.setItem("family-hubs-selected", selected.id);
+  else sessionStorage.removeItem("family-hubs-selected");
+  renderFamilies();
+  renderSelection();
+  if (!selected || !currentUser) return;
+  const fid = selected.id;
+  if (selected.role === "owner") {
+    unsubMembers = onSnapshot(collection(db, "families", fid, "members"), snapshot => {
+      if (selected?.id !== fid) return;
+      members = snapshot.docs.map(d => d.data());
+      renderMembers(); refreshLocationListeners();
+    }, err => toast(errorText(err), true));
+    unsubSos = onSnapshot(query(collection(db, "families", fid, "sos"), orderBy("createdAt", "desc"), limit(12)),
+      snapshot => { if (selected?.id === fid) renderSOS(snapshot.docs.map(d => ({id:d.id, ...d.data()}))); },
+      err => toast(errorText(err), true));
+  } else {
+    unsubMembers = onSnapshot(doc(db, "families", fid, "members", currentUser.uid), snap => {
+      if (selected?.id !== fid) return;
+      members = snap.exists() ? [snap.data()] : [];
+      renderMembers(); refreshLocationListeners();
+    }, err => toast(errorText(err), true));
+    $("sos-list").innerHTML = '<p class="help">Only the Family Owner can see the SOS inbox.</p>';
+  }
+}
+
+function renderSelection() {
+  const yes = !!selected;
+  $("family-details").classList.toggle("hidden", !yes);
+  $("no-family-members").classList.toggle("hidden", yes);
+  $("safety-details").classList.toggle("hidden", !yes);
+  $("no-family-safety").classList.toggle("hidden", yes);
+  if (!selected) {
+    $("count-members").textContent = "0";
+    $("share-state").textContent = "Off";
+    return;
+  }
+  $("selected-family-name").textContent = selected.name;
+  $("role-badge").textContent = selected.role === "owner" ? "Family Owner" : "Member";
+  $("invite-create").classList.toggle("hidden", selected.role !== "owner");
+  $("invite-box").classList.toggle("hidden", !currentInvite || currentInvite.familyId !== selected.id);
+  $("leave-family").classList.toggle("hidden", selected.role === "owner");
+  renderMembers();
+}
+function renderMembers() {
+  $("count-members").textContent = String(members.length);
+  const own = ownMember();
+  $("share-state").textContent = own?.sharingEnabled ? "On" : "Off";
+  $("location-status").textContent = own?.sharingEnabled ? "Sharing enabled" : "Not sharing";
+  $("toggle-location").textContent = own?.sharingEnabled ? "Stop sharing" : "Start sharing";
+  $("toggle-location").classList.toggle("danger", !!own?.sharingEnabled);
+  if (!selected) return;
+  $("members-list").innerHTML = members.length
+    ? members.map(m => '<div class="member line"><div class="flex"><span class="avatar">' +
+      escapeHtml((m.displayName || "M")[0]?.toUpperCase()) + '</span><div><strong>' +
+      escapeHtml(m.displayName || "Member") + '</strong><div class="help">' +
+      escapeHtml(m.role) + (m.uid === currentUser?.uid ? " · You" : "") +
+      '</div></div></div><span class="chip">' +
+      (m.sharingEnabled ? "Location opt-in" : "Private") + '</span></div>').join("")
+    : '<div class="empty">No enrolled members.</div>';
+}
+function refreshLocationListeners() {
+  unsubLocations.forEach(fn => fn()); unsubLocations = [];
+  locationMap.clear(); renderLocations();
+  if (!selected || selected.role !== "owner") return;
+  const familyId = selected.id;
+  for (const m of members.filter(m => m.sharingEnabled)) {
+    const listener = onSnapshot(doc(db, "families", familyId, "locations", m.uid),
+      snapshot => {
+        if (selected?.id !== familyId) return;
+        if (snapshot.exists()) locationMap.set(m.uid, snapshot.data());
+        else locationMap.delete(m.uid);
+        renderLocations();
+      },
+      err => {
+        locationMap.delete(m.uid);
+        renderLocations();
+        if (err.code !== "permission-denied") toast(errorText(err), true);
+      });
+    unsubLocations.push(listener);
+  }
+}
+function renderLocations() {
+  const target = $("shared-locations");
+  if (!selected || selected.role !== "owner") {
+    target.innerHTML = '<div class="empty">Only the owner sees opt-in member locations.</div>';
+    return;
+  }
+  const visible = members.filter(m => m.sharingEnabled && locationMap.has(m.uid));
+  target.innerHTML = visible.length ? visible.map(m => {
+    const pos = locationMap.get(m.uid);
+    const mapLink = "https://www.google.com/maps?q=" +
+      encodeURIComponent(pos.lat + "," + pos.lng);
+    return '<div class="member"><div class="line"><strong>' + escapeHtml(m.displayName) +
+      '</strong><span class="chip">Shared by member</span></div><p class="help">' +
+      escapeHtml(niceDate(pos.updatedAt)) + " · ±" + Math.round(Number(pos.accuracy)) +
+      ' m</p><a target="_blank" rel="noopener noreferrer" href="' + mapLink +
+      '">View on map ↗</a></div>';
+  }).join("") : '<div class="empty">No consented location has been shared yet.</div>';
+}
+function renderSOS(entries) {
+  $("sos-list").innerHTML = entries.length ? entries.map(s =>
+    '<div class="member"><div class="line"><strong>' + escapeHtml(s.status === "active" ? "SOS active" : "Resolved") +
+    '</strong><span class="help">' + escapeHtml(niceDate(s.createdAt)) + '</span></div>' +
+    '<div class="small-txt">' + escapeHtml(s.message || "SOS") + '</div>' +
+    (s.status === "active" ? '<button class="btn secondary small" data-resolve="' +
+      escapeHtml(s.id) + '">Mark resolved</button>' : "") + '</div>').join("")
+    : '<div class="empty">No SOS reports yet.</div>';
+  $("sos-list").querySelectorAll("[data-resolve]").forEach(button => {
+    button.addEventListener("click", () => busy(async () => {
+      if (!selected || selected.role !== "owner") return;
+      await updateDoc(doc(db, "families", selected.id, "sos", button.dataset.resolve),
+        { status: "resolved" });
+      toast("SOS marked resolved.");
+    }));
+  });
+}
+
+onAuthStateChanged(auth, async user => {
+  stopListeners();
+  currentUser = user;
+  displayAuthUser(user);
+  if (!user) return;
+  setPanel("overview");
+  await busy(async () => {
+    await ensureProfile(user);
+    await loadFamilyIndex(user);
+    const params = new URLSearchParams(window.location.search);
+    if (/^[a-f0-9]{32}$/.test(params.get("invite") || "")) {
+      $("invite-input").value = params.get("invite");
+      toast("Invite link detected. Press Join family when ready.");
+    }
+  });
+});
+
+function setMode(next) {
+  mode = next;
+  $("tab-login").classList.toggle("active", mode === "login");
+  $("tab-register").classList.toggle("active", mode === "register");
+  $("auth-title").textContent = mode === "register" ? "Create your account" : "Welcome back";
+  $("auth-submit").textContent = mode === "register" ? "Create account" : "Sign in";
+  $("password").autocomplete = mode === "register" ? "new-password" : "current-password";
+}
+$("tab-login").addEventListener("click", () => setMode("login"));
+$("tab-register").addEventListener("click", () => setMode("register"));
+$("auth-form").addEventListener("submit", e => {
+  e.preventDefault();
+  busy(async () => {
+    const email = $("email").value.trim();
+    const password = $("password").value;
+    if (mode === "register") await createUserWithEmailAndPassword(auth, email, password);
+    else await signInWithEmailAndPassword(auth, email, password);
+  });
+});
+$("forgot").addEventListener("click", () => busy(async () => {
+  const email = $("email").value.trim();
+  if (!email) { toast("Enter your email above first.", true); return; }
+  await sendPasswordResetEmail(auth, email);
+  toast("If the email is registered, a reset link will arrive shortly.");
+}));
+$("google").addEventListener("click", () => busy(async () => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  await signInWithPopup(auth, provider);
+}));
+$("logout").addEventListener("click", () => busy(async () => {
+  if (watchId !== null && selected && currentUser) {
+    await disableSharing().catch(() => {});
+  }
+  await signOut(auth);
+}));
+document.querySelectorAll("[data-nav]").forEach(button => {
+  button.addEventListener("click", () => setPanel(button.dataset.nav));
+});
+
+$("create-family").addEventListener("submit", e => {
+  e.preventDefault();
+  busy(async () => {
+    if (!currentUser) return;
+    const name = $("family-name").value.trim();
+    if (!name || name.length > 80) throw Error("Choose a family name.");
+    const f = doc(collection(db, "families"));
+    const batch = writeBatch(db);
+    batch.set(f, { ownerUid: currentUser.uid, name, createdAt: serverTimestamp() });
+    batch.set(doc(db, "families", f.id, "members", currentUser.uid), {
+      uid: currentUser.uid, role: "owner", displayName: (currentUser.displayName || currentUser.email?.split("@")[0] || "Owner").slice(0,80),
+      joinedAt: serverTimestamp(), sharingEnabled: false, inviteToken: ""
+    });
+    batch.set(doc(db, "users", currentUser.uid, "families", f.id),
+      { id:f.id, role:"owner", addedAt: serverTimestamp() });
+    await batch.commit();
+    $("family-name").value = "";
+    sessionStorage.setItem("family-hubs-selected", f.id);
+    toast("Family created. Generate an invite from Members.");
+    setPanel("members");
+  });
+});
+$("join-family").addEventListener("submit", e => {
+  e.preventDefault();
+  busy(async () => {
+    if (!currentUser) return;
+    const code = $("invite-input").value.trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(code)) throw Error("Invite must be a 32-character hexadecimal code.");
+    const inv = await getDoc(doc(db, "invites", code));
+    if (!inv.exists()) throw Error("Invite not found or revoked.");
+    const v = inv.data();
+    if (!v.expiresAt || v.expiresAt.toMillis() <= Date.now()) throw Error("Invite expired.");
+    const fid = v.familyId;
+    const memberDoc = doc(db, "families", fid, "members", currentUser.uid);
+    if ((await getDoc(memberDoc)).exists()) throw Error("Already a member of this family.");
+    const batch = writeBatch(db);
+    batch.set(memberDoc, {
+      uid:currentUser.uid, role:"member",
+      displayName:(currentUser.displayName || currentUser.email?.split("@")[0] || "Member").slice(0,80),
+      joinedAt:serverTimestamp(), sharingEnabled:false, inviteToken:code
+    });
+    batch.set(doc(db, "users", currentUser.uid, "families", fid),
+      { id:fid, role:"member", addedAt:serverTimestamp() });
+    await batch.commit();
+    $("invite-input").value = "";
+    sessionStorage.setItem("family-hubs-selected", fid);
+    window.history.replaceState(null, "", window.location.pathname);
+    toast("You joined the family. Location sharing is OFF.");
+    setPanel("members");
+  });
+});
+function inviteHex() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+$("invite-create").addEventListener("click", () => busy(async () => {
+  if (!currentUser || !selected || selected.role !== "owner") return;
+  const code = inviteHex();
+  await setDoc(doc(db, "invites", code), {
+    familyId:selected.id, createdBy:currentUser.uid,
+    createdAt:serverTimestamp(),
+    expiresAt:Timestamp.fromDate(new Date(Date.now() + 72 * 3600 * 1000))
+  });
+  currentInvite = { code, familyId:selected.id };
+  $("invite-value").textContent = code;
+  $("invite-box").classList.remove("hidden");
+  toast("Private invite generated. It expires in 72 hours.");
+}));
+$("copy-code").addEventListener("click", () => busy(async () => {
+  if (!currentInvite) return;
+  await navigator.clipboard.writeText(currentInvite.code);
+  toast("Invite code copied.");
+}));
+$("copy-link").addEventListener("click", () => busy(async () => {
+  if (!currentInvite) return;
+  const link = "https://app.xeroxhub.site/?invite=" + currentInvite.code;
+  await navigator.clipboard.writeText(link);
+  toast("Invite link copied.");
+}));
+$("revoke-code").addEventListener("click", () => busy(async () => {
+  if (!currentInvite || !selected || selected.role !== "owner") return;
+  await deleteDoc(doc(db, "invites", currentInvite.code));
+  currentInvite = null;
+  $("invite-box").classList.add("hidden");
+  toast("Invite revoked.");
+}));
+$("leave-family").addEventListener("click", () => busy(async () => {
+  if (!currentUser || !selected || selected.role === "owner") return;
+  if (!window.confirm("Leave this family and stop sharing your location?")) return;
+  stopWatchOnly();
+  const fid = selected.id, uid = currentUser.uid;
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "families", fid, "locations", uid));
+  batch.delete(doc(db, "users", uid, "families", fid));
+  batch.delete(doc(db, "families", fid, "members", uid));
+  await batch.commit();
+  toast("Left family.");
+  setPanel("overview");
+}));
+async function disableSharing() {
+  stopWatchOnly();
+  if (!currentUser || !selected) return;
+  const fid = selected.id, uid = currentUser.uid;
+  // Stop consent before removing old location. In the same batch neither remains accessible.
+  const batch = writeBatch(db);
+  batch.update(doc(db, "families", fid, "members", uid), { sharingEnabled:false });
+  batch.delete(doc(db, "families", fid, "locations", uid));
+  await batch.commit();
+  $("my-location").textContent = "Location sharing off.";
+  toast("Location sharing stopped and last location removed.");
+}
+$("toggle-location").addEventListener("click", () => busy(async () => {
+  if (!selected || !currentUser || !ownMember()) return;
+  if (ownMember().sharingEnabled) {
+    await disableSharing();
+    return;
+  }
+  if (!("geolocation" in navigator)) throw Error("Geolocation isn't available in this browser.");
+  if (!window.isSecureContext) throw Error("Location requires HTTPS.");
+  const fid = selected.id, uid = currentUser.uid;
+  // This action is initiated by the member, never the family owner.
+  await updateDoc(doc(db, "families", fid, "members", uid), { sharingEnabled:true });
+  lastPositionSent = 0;
+  try {
+    watchId = navigator.geolocation.watchPosition(async p => {
+      if (selected?.id !== fid || currentUser?.uid !== uid) return;
+      const now = Date.now();
+      if (now - lastPositionSent < 15000) return;
+      lastPositionSent = now;
+      $("my-location").textContent = "Location sent at " + new Date(now).toLocaleTimeString() +
+        " · Accuracy ±" + Math.round(p.coords.accuracy) + " m";
+      try {
+        await setDoc(doc(db, "families", fid, "locations", uid), {
+          uid, lat:p.coords.latitude, lng:p.coords.longitude,
+          accuracy:Math.min(10000,Math.max(0,p.coords.accuracy)),
+          updatedAt:serverTimestamp()
+        });
+      } catch(error) { toast(errorText(error), true); }
+    }, async error => {
+      toast("Location permission unavailable: " + error.message, true);
+      await disableSharing().catch(() => {});
+    }, {enableHighAccuracy:true, timeout:20000, maximumAge:12000});
+    toast("Location sharing requested. Your browser must allow it.");
+  } catch(e) {
+    await disableSharing().catch(() => {});
+    throw e;
+  }
+}));
+$("sos-form").addEventListener("submit", e => {
+  e.preventDefault();
+  busy(async () => {
+    if (!selected || !currentUser) return;
+    const message = $("sos-message").value.trim().slice(0,400) || "Please check on me.";
+    await addDoc(collection(db,"families",selected.id,"sos"), {
+      uid:currentUser.uid, message, createdAt:serverTimestamp(), status:"active"
+    });
+    $("sos-message").value = "";
+    toast("SOS saved to the family inbox. This is NOT an emergency service call.");
+  });
+});
