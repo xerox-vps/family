@@ -4,7 +4,7 @@
 
 - **Website:** https://xeroxhub.site
 - **Family Web App:** https://app.xeroxhub.site
-- **Admin host:** https://admin.xeroxhub.site (currently serves the family web app, NOT a super-admin portal)
+- **Admin host:** https://admin.xeroxhub.site (role-guarded operator UI deployed; no platform administrator claim or live metrics publisher configured yet)
 - **API host:** https://api.xeroxhub.site/healthz (health/status only, NOT a production API)
 - **Firebase project:** `familyhubst`
 - **Android applicationId:** `com.familyhubs.app`
@@ -28,7 +28,7 @@
 | Emergency SOS to family owner | Implemented | Implemented |
 | Firestore rules tests | Emulator tests | Shared backend rules |
 | Domain + HTTPS | Cloudflare Tunnel | Android App Links JSON |
-| Super-admin, paid billing, managed child devices, private DNS, screen sharing | Not yet implemented | Not yet implemented |
+| Platform admin console | Role-gated login and read-only metrics UI only | Not applicable |\n| Paid billing, managed child devices, private DNS, screen sharing | Not yet implemented | Not yet implemented |
 
 **Significant blockers:** Firestore production rules are not deployed, Google login needs production Firebase auth configuration. No real two-device/phone end-to-end test has been completed. The project is not suitable for production family safety operations yet.
 
@@ -89,7 +89,7 @@ CI uses the `Firestore security rules tests` GitHub workflow to run these assert
 
 - Secure verified Firebase signup/login on **two real devices**.
 - Deploy and verify production Firestore rules and Google OAuth configuration.
-- Deploy an operator-only admin app with role enforcement using Firebase custom claims (no public admin privileges).
+- Provision the legitimate service owner with a Firebase `platformAdmin=true` custom claim using a trusted Firebase Admin SDK backend; never allow browser clients to assign claims. Publish aggregate admin metrics from trusted infrastructure only. The operator page already denies unprivileged access.
 - Add member approval, family settings, invite expiration/revocation maintenance and audit logs.
 - Add privacy-first location history/geofencing with retention controls and transparent opt-in.
 - Add reliable SOS notifications through a secure server-side messaging service; on-screen SOS is not equivalent to calling emergency services.
