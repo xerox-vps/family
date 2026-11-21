@@ -19,6 +19,10 @@ import android.os.Bundle
 import android.os.BatteryManager
 import android.content.IntentFilter
 import android.os.Looper
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import java.net.URLEncoder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1097,6 +1102,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (family.role == "owner") {
+            var previewMemberId by remember(family.id) { mutableStateOf<String?>(null) }
             Subheading("শেয়ার করা লোকেশন")
             val visible = members.filter { it.sharingEnabled }
             if (visible.isEmpty()) EmptyMessage("কোনো সদস্য এখন লোকেশন শেয়ার করছেন না।")
@@ -1118,11 +1124,25 @@ class MainActivity : ComponentActivity() {
                             color = TextMuted, style = MaterialTheme.typography.bodySmall
                         )
                         if (point != null) {
-                            OutlinedButton(onClick = { openLocationOnMap(point) }) {
-                                Icon(Icons.Rounded.LocationOn,
-                                    contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Map-এ দেখুন")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { openLocationOnMap(point) }) {
+                                    Icon(Icons.Rounded.OpenInNew,
+                                        contentDescription = null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("বড় Map")
+                                }
+                                OutlinedButton(onClick = {
+                                    previewMemberId = if (previewMemberId == member.uid)
+                                        null else member.uid
+                                }) { Text(if (previewMemberId == member.uid) "Preview বন্ধ"
+                                    else "Map Preview") }
+                            }
+                            if (previewMemberId == member.uid) {
+                                Text("Map Preview চালু করলে শেয়ার করা স্থানাঙ্ক " +
+                                    "OpenStreetMap-এ পাঠানো হবে।",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall)
+                                ConsentMapPreview(point)
                             }
                         }
                     }
@@ -1610,6 +1630,51 @@ private fun LoginScreen(
             style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
+
+
+@Composable
+private fun ConsentMapPreview(point: FamilyLocation) {
+    val lat = point.lat.coerceIn(-90.0,90.0)
+    val lng = point.lng.coerceIn(-180.0,180.0)
+    val box = String.format(
+        Locale.US, "%.6f,%.6f,%.6f,%.6f",
+        (lng-0.008).coerceAtLeast(-180.0), (lat-0.008).coerceAtLeast(-90.0),
+        (lng+0.008).coerceAtMost(180.0), (lat+0.008).coerceAtMost(90.0)
+    )
+    val marker = String.format(Locale.US, "%.6f,%.6f", lat, lng)
+    val url = "https://www.openstreetmap.org/export/embed.html?bbox=" +
+        URLEncoder.encode(box, "UTF-8") + "&layer=mapnik&marker=" +
+        URLEncoder.encode(marker, "UTF-8")
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(250.dp),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?, request: WebResourceRequest?
+                    ): Boolean {
+                        val target = request?.url ?: return true
+                        return request.isForMainFrame &&
+                            (target.scheme != "https" ||
+                                target.host != "www.openstreetmap.org")
+                    }
+                }
+            }
+        },
+        update = { view ->
+            if (view.url != url) view.loadUrl(url)
+        },
+        onRelease = { view ->
+            view.stopLoading()
+            view.destroy()
+        }
+    )
+}
+
 
 @Composable
 private fun FamilyMemberRow(
