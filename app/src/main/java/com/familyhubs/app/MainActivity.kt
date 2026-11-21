@@ -1,6 +1,10 @@
 package com.familyhubs.app
 
 import android.Manifest
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.os.Process
+import android.provider.Settings
 import android.graphics.Bitmap
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -24,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -93,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private var pendingInvite by mutableStateOf("")
     private var tab by mutableIntStateOf(0)
     private var detailMemberUid by mutableStateOf<String?>(null)
+    private var showUsage by mutableStateOf(false)
     private var familyListener: ListenerRegistration? = null
     private var memberListener: ListenerRegistration? = null
     private var sosListener: ListenerRegistration? = null
@@ -199,6 +205,7 @@ class MainActivity : ComponentActivity() {
         inviteCode = ""
         tab = 0
         detailMemberUid = null
+        showUsage = false
     }
 
     private fun watchFamilies(user: FirebaseUser) {
@@ -548,7 +555,7 @@ class MainActivity : ComponentActivity() {
                     navigation.forEach { (title, symbol, index) ->
                         NavigationBarItem(
                             selected = tab == index && detailMemberUid == null,
-                            onClick = { tab = index; detailMemberUid = null },
+                            onClick = { tab = index; detailMemberUid = null; showUsage = false },
                             icon = {
                                 Icon(
                                     imageVector = symbol,
@@ -631,7 +638,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val detail = members.firstOrNull { it.uid == detailMemberUid }
-                    if (detail != null) {
+                    if (showUsage) {
+                        AppUsageTab()
+                    } else if (detail != null) {
                         MemberDetailTab(detail, user)
                     } else {
                         when (tab) {
@@ -722,7 +731,7 @@ class MainActivity : ComponentActivity() {
         var relationship by remember { mutableStateOf("") }
         SectionTitle("Family network", "Your people, securely connected.")
         Subheading("Selected family")
-        Text(selected?.name ?: "No family selected", color = Lime,
+        Text(selected?.name ?: "কোনো পরিবার নির্বাচিত নেই", color = Lime,
             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
         if (families.size > 1) {
             families.forEach { family ->
@@ -736,27 +745,11 @@ class MainActivity : ComponentActivity() {
             Subheading("Members")
             if (members.isEmpty()) EmptyMessage("No member data yet.")
             members.forEach { member ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(member.name, fontWeight = FontWeight.Bold)
-                        Text(
-                            member.relationship + " · " + member.role +
-                                if (member.uid == user.uid) " · You" else "",
-                            color = TextMuted, style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "Location: " + if (member.sharingEnabled) "shared" else "off",
-                            color = if (member.sharingEnabled) Lime else TextMuted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "Device status: " + if (member.deviceSharingEnabled) "shared" else "off",
-                            color = if (member.deviceSharingEnabled) Lime else TextMuted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+                FamilyMemberRow(
+                    member,
+                    battery = deviceMap[member.uid]?.battery,
+                    onClick = { detailMemberUid = member.uid }
+                )
             }
             if (selected?.role == "owner") {
                 Subheading("Invite a member")
@@ -852,137 +845,354 @@ class MainActivity : ComponentActivity() {
             enabled = !loading && joinCode.length == 32) { Text("Join family") }
     }
 
+    private fun openLocationOnMap(location: FamilyLocation) {
+        val mapUrl = "https://www.google.com/maps?q=" +
+            location.lat + "," + location.lng
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(mapUrl)))
+        } catch (_: Exception) {
+            info = "Map app বা browser পাওয়া যায়নি।"
+        }
+    }
+
+    private fun openPrivateDnsSettings() {
+        try {
+            val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                Settings.ACTION_PRIVATE_DNS_SETTINGS
+            else Settings.ACTION_WIRELESS_SETTINGS
+            startActivity(Intent(action))
+        } catch (_: Exception) {
+            info = "এই ফোনে Private DNS settings খোলা যাচ্ছে না।"
+        }
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        val manager = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        return manager.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun getRecentUsage(): List<Pair<String, Long>> {
+        if (!hasUsageAccess()) return emptyList()
+        val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+        val from = now - 24L * 60 * 60 * 1000
+        return manager.queryAndAggregateUsageStats(from, now).values
+            .filter { it.totalTimeInForeground >= 60_000L }
+            .sortedByDescending { it.totalTimeInForeground }
+            .take(15)
+            .map { it.packageName to it.totalTimeInForeground }
+    }
+
     @Composable
-    private fun SafetyTab(user: FirebaseUser) {
-        var message by remember { mutableStateOf("") }
-        SectionTitle("Your safety, your choice.", "Nothing is shared without your permission.")
+    private fun LocationTab(user: FirebaseUser) {
+        SectionTitle("লাইভ লোকেশন", "অনুমতি ছাড়া লোকেশন শেয়ার হয় না।")
         val family = selected
         if (family == null) {
-            EmptyMessage("Create or select a family before using safety features.")
+            EmptyMessage("প্রথমে একটি Family তৈরি করুন অথবা Join করুন।")
             return
         }
         val mine = members.firstOrNull { it.uid == user.uid }
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text("My location", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text("One-time location sharing only. No background tracking.",
-                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                Text(if (mine?.sharingEnabled == true) "Sharing ON" else "Sharing OFF",
-                    fontWeight = FontWeight.Bold,
-                    color = if (mine?.sharingEnabled == true) Lime else TextMuted)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = ::requestShareOnce,
-                        enabled = !loading && mine != null,
+            Column(
+                Modifier.fillMaxWidth().padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(165.dp).background(
+                        GreenSoft, RoundedCornerShape(15.dp)
+                    ), contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.LocationOn,
+                            contentDescription = null, modifier = Modifier.size(42.dp),
+                            tint = Lime)
+                        Text("লোকেশন শেয়ার করা সদস্যের তালিকা",
+                            fontWeight = FontWeight.Bold, color = Ink)
+                        Text("যার অনুমতি আছে, তার লোকেশন Map-এ খুলুন।",
+                            style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    }
+                }
+                Text(
+                    if (mine?.sharingEnabled == true) "লোকেশন শেয়ার করার অনুমতি চালু"
+                    else "আপনার লোকেশন প্রাইভেট",
+                    color = if (mine?.sharingEnabled == true) Lime else TextMuted,
+                    fontWeight = FontWeight.Bold
+                )
+                Button(
+                    onClick = ::requestShareOnce,
+                    enabled = !loading && mine != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("লোকেশন একবার শেয়ার করুন") }
+                if (mine?.sharingEnabled == true) {
+                    OutlinedButton(
+                        onClick = ::stopSharing, enabled = !loading,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Share location once") }
-                    if (mine?.sharingEnabled == true) {
-                        OutlinedButton(
-                            onClick = ::stopSharing,
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Stop sharing") }
+                    ) { Text("লোকেশন শেয়ার বন্ধ করুন") }
+                }
+                Text("Android Beta-তে একবার শেয়ার হয়। Background/live tracking এখনো চালু নয়।",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
+        if (family.role == "owner") {
+            Subheading("শেয়ার করা লোকেশন")
+            val visible = members.filter { it.sharingEnabled }
+            if (visible.isEmpty()) EmptyMessage("কোনো সদস্য এখন লোকেশন শেয়ার করছেন না।")
+            visible.forEach { member ->
+                val point = locationMap[member.uid]
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(member.name, fontWeight = FontWeight.Bold, color = Ink)
+                        Text(
+                            if (point == null) "লোকেশনের আপডেটের অপেক্ষায়"
+                            else String.format(
+                                Locale.US, "%.5f, %.5f (±%.0f m)",
+                                point.lat, point.lng, point.accuracy
+                            ),
+                            color = TextMuted, style = MaterialTheme.typography.bodySmall
+                        )
+                        if (point != null) {
+                            OutlinedButton(onClick = { openLocationOnMap(point) }) {
+                                Icon(Icons.Rounded.LocationOn,
+                                    contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Map-এ দেখুন")
+                            }
+                        }
+                    }
+                }
+            }
+        } else EmptyMessage("নিজের সম্মতি ছাড়া পরিবারের কেউ আপনার লোকেশন দেখতে পারবেন না।")
+    }
+
+    @Composable
+    private fun MemberDetailTab(member: FamilyMember, user: FirebaseUser) {
+        TextButton(onClick = { detailMemberUid = null }) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(5.dp))
+            Text("সদস্য তালিকায় ফিরে যান")
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(66.dp).background(GreenSoft, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Text(member.name.take(1).uppercase(Locale.getDefault()),
+                        color = Lime, fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.headlineMedium)
+                }
+                Text(member.name, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall, color = Ink)
+                Text(member.relationship + " · " + member.role +
+                    if (member.uid == user.uid) " · আপনি" else "",
+                    color = TextMuted)
+                HorizontalDivider(color = GreenSoft)
+                Text(if (member.sharingEnabled) "লোকেশন: সম্মতিতে শেয়ার করা"
+                    else "লোকেশন: প্রাইভেট", color = Lime)
+                Text(if (member.deviceSharingEnabled) "ডিভাইস স্ট্যাটাস: শেয়ার করা"
+                    else "ডিভাইস স্ট্যাটাস: প্রাইভেট", color = Lime)
+                val status = deviceMap[member.uid]
+                if (status != null) {
+                    Text("ব্যাটারি: " + status.battery + "%", color = Ink)
+                    Text("ডিভাইস: " + status.model,
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                val loc = locationMap[member.uid]
+                if (loc != null) {
+                    Button(onClick = { openLocationOnMap(loc) },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.LocationOn, contentDescription = null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("অনুমোদিত লোকেশন দেখুন")
+                    }
+                }
+            }
+        }
+        EmptyMessage("লোকেশন, স্ক্রিন বা ডিভাইসের অনুমতি সদস্য নিজে নিয়ন্ত্রণ করেন।")
+    }
+
+    @Composable
+    private fun SafetyTab(user: FirebaseUser) {
+        var message by remember { mutableStateOf("") }
+        SectionTitle("নিরাপত্তা ও সুরক্ষা", "SOS ও ডিভাইস স্ট্যাটাস একই জায়গায়।")
+        val family = selected
+        if (family == null) {
+            EmptyMessage("সুরক্ষার ফিচার ব্যবহারের আগে পরিবার নির্বাচন করুন।")
+            return
+        }
+        val mine = members.firstOrNull { it.uid == user.uid }
+        Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+            Column(Modifier.fillMaxWidth().padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.VerifiedUser, contentDescription = null,
+                    modifier = Modifier.size(40.dp), tint = Lime)
+                Text("আপনার নিরাপত্তা আপনার নিয়ন্ত্রণে",
+                    color = Ink, fontWeight = FontWeight.Bold)
+                Text("সম্মতি ছাড়া কাউকে ট্র্যাক করা হয় না।",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ডিভাইস ও ব্যাটারি", fontWeight = FontWeight.Bold, color = Ink)
+                Text("একবারের Device Status শেয়ার করা যায়। Background collection নেই।",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Button(onClick = ::publishDeviceStatus,
+                    enabled = !loading && mine != null,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("ডিভাইস স্ট্যাটাস শেয়ার")
+                }
+                if (mine?.deviceSharingEnabled == true) {
+                    OutlinedButton(onClick = ::stopDeviceStatus,
+                        enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                        Text("শেয়ার বন্ধ করুন")
+                    }
+                }
+            }
+        }
+        if (family.role == "owner") {
+            Subheading("সম্মতিতে শেয়ার করা ডিভাইস")
+            val visible = members.filter { it.deviceSharingEnabled }
+            if (visible.isEmpty()) EmptyMessage("কেউ ডিভাইস স্ট্যাটাস শেয়ার করেননি।")
+            visible.forEach { member ->
+                val status = deviceMap[member.uid]
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(member.name, color = Ink, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (status == null) "ডিভাইস আপডেটের অপেক্ষায়"
+                            else status.model + " · " + status.battery + "% · " +
+                                if (status.charging) "চার্জ হচ্ছে" else "চার্জ হচ্ছে না",
+                            color = TextMuted, style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text("Device & battery", fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium)
-                Text("Publish your battery percentage, charging state and device model once. " +
-                    "No hidden monitoring or background updates.",
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Android Private DNS", fontWeight = FontWeight.Bold, color = Ink)
+                Text("ফোনের নিজের Private DNS সেটিংস খুলবে। DNS সুরক্ষা অটো চালু হয় না।",
                     color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                Text(if (mine?.deviceSharingEnabled == true) "Device status ON" else "Device status OFF",
-                    fontWeight = FontWeight.Bold,
-                    color = if (mine?.deviceSharingEnabled == true) Lime else TextMuted)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = ::publishDeviceStatus,
-                        enabled = !loading && mine != null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Share device status") }
-                    if (mine?.deviceSharingEnabled == true) {
-                        OutlinedButton(
-                            onClick = ::stopDeviceStatus,
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Stop sharing") }
-                    }
-                }
+                OutlinedButton(onClick = ::openPrivateDnsSettings,
+                    modifier = Modifier.fillMaxWidth()) { Text("Private DNS Settings খুলুন") }
+                HorizontalDivider()
+                Text("Geofencing ও Screen Sharing",
+                    fontWeight = FontWeight.Bold, color = Ink)
+                Text("Beta-তে নেই; নতুন permission ও নিরাপদ service দরকার।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("জরুরি SOS", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFBA3041))
+                Text("Family Owner-এর SOS inbox-এ বার্তা যাবে। জরুরি সেবায় কল করবে না।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    message, onValueChange = { message = it.take(400) },
+                    label = { Text("আপনার বার্তা") },
+                    modifier = Modifier.fillMaxWidth(), maxLines = 3
+                )
+                Button(onClick = { sendSOS(message); message = "" },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFC63846), contentColor = Color.White
+                    )
+                ) { Text("SOS পাঠান") }
             }
         }
         if (family.role == "owner") {
-            Subheading("Shared device status")
-            val consentedDevices = members.filter { it.deviceSharingEnabled }
-            if (consentedDevices.isEmpty()) EmptyMessage("Nobody has shared device status.")
-            consentedDevices.forEach { member ->
-                val status = deviceMap[member.uid]
-                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text(member.name, fontWeight = FontWeight.Bold)
-                        Text(if (status == null) "Waiting for device update"
-                        else status.model + " • " + status.battery + "% • " +
-                            if (status.charging) "Charging" else "Not charging",
-                            style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    }
-                }
-            }
-        }
-        if (family.role == "owner") {
-            Subheading("Shared with this family")
-            val consented = members.filter { it.sharingEnabled }
-            if (consented.isEmpty()) EmptyMessage("No member currently shares a location.")
-            consented.forEach { member ->
-                val loc = locationMap[member.uid]
-                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text(member.name, fontWeight = FontWeight.Bold)
-                        Text(if (loc == null) "Waiting for member to share"
-                        else String.format(Locale.US, "%.5f, %.5f  ±%.0f m",
-                            loc.lat, loc.lng, loc.accuracy),
-                            style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                        if (loc != null) {
-                            TextButton(onClick = {
-                                startActivity(Intent(Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://www.google.com/maps?q=" +
-                                        loc.lat + "," + loc.lng)))
-                            }) { Text("View on map ↗") }
-                        }
-                    }
-                }
-            }
-        }
-        HorizontalDivider(color = Color(0xFF374736))
-        Subheading("SOS request")
-        Text("This message reaches your family dashboard. It does not call emergency services.",
-            color = TextMuted, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(message, onValueChange = { message = it.take(400) },
-            label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
-        Button(onClick = { sendSOS(message); message = "" }, enabled = !loading,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFAA515A), contentColor = Ink
-            )) { Text("Send SOS to family") }
-        if (family.role == "owner") {
-            Subheading("SOS inbox")
-            if (sosEntries.isEmpty()) EmptyMessage("No SOS reports.")
+            Subheading("SOS Inbox")
+            if (sosEntries.isEmpty()) EmptyMessage("কোনো SOS রিপোর্ট নেই।")
             sosEntries.forEach { event ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("SOS · " + event.status.uppercase(Locale.US),
                             fontWeight = FontWeight.Bold,
-                            color = if (event.status == "active") Color(0xFFFFAEB7) else Lime)
-                        Text(event.message)
+                            color = if (event.status == "active")
+                                Color(0xFFC63846) else Lime)
+                        Text(event.message, color = Ink)
                         if (event.status == "active") {
                             TextButton(onClick = {
-                                perform { done -> familyRepo.resolveSOS(family.id, event.id, done) }
-                            }) { Text("Mark resolved") }
+                                perform { done ->
+                                    familyRepo.resolveSOS(family.id, event.id, done)
+                                }
+                            }) { Text("সমাধান হয়েছে") }
                         }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun MoreTab(user: FirebaseUser) {
+        SectionTitle("পরিবার ও প্রশাসন", "আপনার অ্যাকাউন্ট এবং সেটিংস।")
+        ActionRow(Icons.Rounded.People, "পরিবার পরিচালনা",
+            "পরিবার তৈরি, সদস্য ও ইনভাইট") { tab = 1 }
+        ActionRow(Icons.Rounded.BarChart, "অ্যাপ ব্যবহার",
+            "এই ফোনের নিজস্ব usage report, আলাদা অনুমতি লাগবে") {
+            showUsage = true
+        }
+        ActionRow(Icons.Rounded.LocationOn, "লোকেশন ও সম্মতি",
+            "লোকেশন শেয়ার বা বন্ধ করুন") { tab = 2 }
+        ActionRow(Icons.Rounded.Security, "Private DNS সেটিংস",
+            "ফোনের নিজস্ব নিরাপত্তা সেটিংস") { openPrivateDnsSettings() }
+        AccountTab(user)
+    }
+
+    @Composable
+    private fun AppUsageTab() {
+        var refresh by remember { mutableIntStateOf(0) }
+        val allowed = remember(refresh) { hasUsageAccess() }
+        val usage = remember(refresh, allowed) {
+            if (allowed) getRecentUsage() else emptyList()
+        }
+        TextButton(onClick = { showUsage = false }) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(5.dp))
+            Text("সেটিংসে ফিরে যান")
+        }
+        SectionTitle("অ্যাপ ব্যবহার", "শুধু এই ফোনের গত ২৪ ঘণ্টার তথ্য।")
+        if (!allowed) {
+            EmptyMessage("Usage Access permission দেওয়া হয়নি। আপনার সম্মতি ছাড়া তথ্য সংগ্রহ হবে না।")
+            Button(onClick = {
+                try {
+                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                } catch (_: Exception) {
+                    info = "Usage Access Settings খোলা যায়নি।"
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Usage Access Settings")
+            }
+        } else {
+            OutlinedButton(onClick = { refresh += 1 },
+                modifier = Modifier.fillMaxWidth()) { Text("রিফ্রেশ") }
+            if (usage.isEmpty()) EmptyMessage("গত ২৪ ঘণ্টায় কোনো usage তথ্য পাওয়া যায়নি।")
+            usage.forEach { (appName, millis) ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(appName.take(45), color = Ink,
+                            modifier = Modifier.weight(1f))
+                        Text((millis / 60000L).toString() + " মিনিট",
+                            color = Lime, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Text("এই রিপোর্ট এই ডিভাইসেই দেখা যায়। Family Owner-কে পাঠানো হয় না।",
+            color = TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
