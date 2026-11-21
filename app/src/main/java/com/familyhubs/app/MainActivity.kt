@@ -16,7 +16,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.lifecycle.lifecycleScope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -91,10 +91,11 @@ class MainActivity : ComponentActivity() {
                     info = "Google Login needs SHA-1/256 and updated google-services.json"
                     return@launch
                 }
-                val opt = GetGoogleIdOption.Builder()
-                    .setServerClientId(getString(id))
-                    .setFilterByAuthorizedAccounts(false)
-                    .build()
+                // Explicit Google button: use the button flow, not the One Tap
+                // bottom sheet. The bottom sheet can be disabled in account settings.
+                val opt = GetSignInWithGoogleOption.Builder(
+                    serverClientId = getString(id)
+                ).build()
                 val response = credentials.getCredential(
                     context = this@MainActivity,
                     request = GetCredentialRequest.Builder().addCredentialOption(opt).build()
@@ -111,7 +112,14 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 loading = false
-                info = e.localizedMessage ?: "Google Login failed"
+                val error = e.localizedMessage.orEmpty()
+                info = when {
+                    error.contains("28439") || error.contains("disabled the feature", ignoreCase = true) ->
+                        "Google sign-in prompts may be disabled on this phone. In Google Account settings, enable Sign-in with Google prompts or use email login."
+                    error.contains("canceled", ignoreCase = true) || error.contains("cancelled", ignoreCase = true) ->
+                        "Google sign-in was cancelled."
+                    else -> "Google sign-in unavailable: " + (error.ifBlank { e.javaClass.simpleName })
+                }
             }
         }
     }
