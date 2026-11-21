@@ -32,13 +32,15 @@ jobs:
           fi
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - name: Print debug certificate fingerprints
+      - name: Print APK signing certificate fingerprints
+        shell: bash
         run: |
-          if [ -f "$HOME/.android/debug.keystore" ]; then
-            keytool -list -v -keystore "$HOME/.android/debug.keystore" \
-              -alias androiddebugkey -storepass android -keypass android \
-              | grep -E 'SHA1:|SHA256:'
-          fi
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -f "$APK"
+          test -x "$APKSIGNER"
+          echo "SHA-1 and SHA-256 for this exact APK:"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -Ei 'certificate SHA-1 digest|certificate SHA-256 digest'
       - uses: actions/upload-artifact@v4
         with:
           name: familyhubst-debug-apk
