@@ -24,8 +24,8 @@ assert(app.includes("signInWithPopup"), "Firebase auth code missing");
 assert(app.includes("getFirestore"), "Firestore not wired");
 assert(app.includes("QRCode"), "QR generator not wired");
 assert(qr.includes("QRCode"), "QR library unexpectedly missing");
-const adminIds = [...adminHTML.matchAll(/\\bid="([^"]+)"/g)].map(m=>m[1]);
-const adminDOMRefs = [...adminJS.matchAll(/\\$\\("([A-Za-z0-9_-]+)"\\)/g)].map(m=>m[1]);
+const adminIds = [...adminHTML.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+const adminDOMRefs = [...adminJS.matchAll(/\$\("([A-Za-z0-9_-]+)"\)/g)].map(m=>m[1]);
 assert.equal(adminIds.length, new Set(adminIds).size, "Duplicate admin IDs");
 assert.deepEqual([...new Set(adminDOMRefs)].filter(id=>!adminIds.includes(id)), [],
   "Admin JS references missing DOM IDs");
