@@ -1,0 +1,28 @@
+name: Web app static checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "tests/web_static.test.mjs"
+      - ".github/workflows/web-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  web-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/vendor/qrcode.min.js
+      - name: Validate page structure, Firebase controls and App Links
+        run: node tests/web_static.test.mjs

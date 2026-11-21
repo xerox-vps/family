@@ -1,0 +1,30 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const html = readFileSync("web/index.html", "utf8");
+const app = readFileSync("web/app.js", "utf8");
+const qr = readFileSync("web/vendor/qrcode.min.js", "utf8");
+const assetlinks = JSON.parse(readFileSync("web/.well-known/assetlinks.json", "utf8"));
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+assert.equal(ids.length, new Set(ids).size, "Duplicate HTML element ID");
+assert(html.includes('<script type="module" src="/app.js"></script>'), "Missing app JS");
+assert(html.includes('src="/vendor/qrcode.min.js"'), "Missing local QR dependency");
+assert(html.includes("class=\"device-stack\""), "Missing design visual");
+
+const domRefs = [...app.matchAll(/\$\("([A-Za-z0-9_-]+)"\)/g)].map(m=>m[1]);
+const missingIds = [...new Set(domRefs)].filter(id => !ids.includes(id));
+assert.deepEqual(missingIds, [], "JavaScript references missing DOM IDs");
+
+assert(html.includes("id=\"devices-list\""), "Device status UI missing");
+assert(app.includes("deviceSharingEnabled"), "Device consent reader missing");
+assert(app.includes("sharingEnabled"), "Location consent reader missing");
+assert(app.includes("signInWithPopup"), "Firebase auth code missing");
+assert(app.includes("getFirestore"), "Firestore not wired");
+assert(app.includes("QRCode"), "QR generator not wired");
+assert(qr.includes("QRCode"), "QR library unexpectedly missing");
+assert.equal(assetlinks.length, 1);
+assert.equal(assetlinks[0].target.package_name,"com.familyhubs.app");
+assert(assetlinks[0].target.sha256_cert_fingerprints.length>=1);
+assert(html.includes("id=\"auth-form\""),"Login form missing");
+console.log("PASS: HTML identifiers, JS references, QR library, App Links, Firebase consent UI.");
+console.log("Validated", ids.length, "HTML IDs and",domRefs.length,"UI references.");
