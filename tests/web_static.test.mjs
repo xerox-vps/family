@@ -5,6 +5,8 @@ const html = readFileSync("web/index.html", "utf8");
 const app = readFileSync("web/app.js", "utf8");
 const qr = readFileSync("web/vendor/qrcode.min.js", "utf8");
 const assetlinks = JSON.parse(readFileSync("web/.well-known/assetlinks.json", "utf8"));
+const adminHTML = readFileSync("web/admin.html", "utf8");
+const adminJS = readFileSync("web/admin.js", "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 assert.equal(ids.length, new Set(ids).size, "Duplicate HTML element ID");
 assert(html.includes('<script type="module" src="/app.js"></script>'), "Missing app JS");
@@ -22,6 +24,16 @@ assert(app.includes("signInWithPopup"), "Firebase auth code missing");
 assert(app.includes("getFirestore"), "Firestore not wired");
 assert(app.includes("QRCode"), "QR generator not wired");
 assert(qr.includes("QRCode"), "QR library unexpectedly missing");
+const adminIds = [...adminHTML.matchAll(/\\bid="([^"]+)"/g)].map(m=>m[1]);
+const adminDOMRefs = [...adminJS.matchAll(/\\$\\("([A-Za-z0-9_-]+)"\\)/g)].map(m=>m[1]);
+assert.equal(adminIds.length, new Set(adminIds).size, "Duplicate admin IDs");
+assert.deepEqual([...new Set(adminDOMRefs)].filter(id=>!adminIds.includes(id)), [],
+  "Admin JS references missing DOM IDs");
+assert(adminJS.includes("getIdTokenResult") && adminJS.includes("platformAdmin"),
+  "Admin claim enforcement missing");
+assert(adminJS.includes("admin_metrics") && !adminJS.includes("setDoc("),
+  "Admin dashboard should read verified metrics, never write them from a browser");
+assert(adminHTML.includes('src="/admin.js"'), "Admin script not included");
 assert.equal(assetlinks.length, 1);
 assert.equal(assetlinks[0].target.package_name,"com.familyhubs.app");
 assert(assetlinks[0].target.sha256_cert_fingerprints.length>=1);
