@@ -278,11 +278,116 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
 /* QR invite is generated entirely inside the family owner's browser. */
 .invite-qr{display:inline-flex;align-items:center;justify-content:center;padding:12px;background:#fff;border-radius:12px;margin-top:16px;max-width:100%}
 .invite-qr img,.invite-qr canvas{display:block;max-width:100%;height:auto}
+
+/* Mobile-first refinement: content and controls take priority over illustration. */
+:root{
+  --bg:#0b1114;--panel:#162126;--panel2:#1a282c;--line:#314249;
+  --text:#edf4f2;--dim:#b4c1be;--subtle:#90a5a3;--lime:#9de0b9;
+  --lime2:#b5ebcb;--danger:#f1aaa9
+}
+body{background:var(--bg)}
+.wrap{width:min(calc(100% - 44px),1120px)}
+header{min-height:76px;padding:14px max(22px,calc((100vw - 1120px)/2));background:#0d1619;border-color:#27383d}
+.brand{gap:12px;letter-spacing:-.025em}
+.mark{width:42px;height:42px;border-radius:12px;transform:none;font-size:24px;background:var(--lime);color:#14241d}
+.mark span{transform:none;font-weight:850}
+.topnav a{color:var(--dim)}
+.pill{border-color:#40554c;color:var(--lime);letter-spacing:.07em}
+.btn{min-height:46px;border-radius:11px;font-weight:750}
+.btn.secondary{background:#162126;border-color:#40545a}
+.btn.secondary:hover{background:#203136;border-color:#657e80}
+.auth{grid-template-columns:minmax(0,1fr) minmax(330px,402px);gap:38px;padding:52px 0 60px}
+.hero h1{font-size:clamp(36px,4.2vw,56px);line-height:1.16;letter-spacing:-.045em;margin:22px 0 20px}
+.hero p{font-size:15px;line-height:1.8;max-width:520px}
+.hero .eyebrow{color:var(--lime);letter-spacing:.14em}
+.dot{box-shadow:none}
+.hero-actions{margin-top:25px}
+.hero-actions .btn{min-height:49px;font-size:13px;padding:11px 18px}
+.hero-visual{display:none}
+.microcopy{letter-spacing:.07em;margin-top:18px}
+.feature-banner{margin:36px 0 14px;background:#162329;border:1px solid #34474b;border-radius:14px;padding:22px 24px;color:var(--text)}
+.feature-banner::after{display:none}
+.feature-banner .eyebrow{color:var(--lime)}
+.feature-banner h2{font-size:25px;letter-spacing:-.025em;margin:10px 0}
+.feature-banner p{color:var(--dim);font-size:13px}
+.feature-row{gap:10px}
+.feature-row article{background:#131e22;border:1px solid #293a40;border-radius:12px;padding:15px}
+.feature-row .symbol{border-color:#3a554e;background:#1d342f}
+.feature-row strong{font-size:13px}
+.feature-row p{font-size:12px}
+.panel,.card{background:#152025;border:1px solid #314147;border-radius:15px;box-shadow:none}
+.auth .panel{top:20px}
+.auth .panel h2{font-size:23px}
+.tabs{background:#0e181c;border-color:#35494d}
+.tabs button.active{background:#254236;border-color:#426756;color:var(--lime)}
+input:not([type=checkbox]):not([type=radio]){background:#101a1e;border-color:#455b5e;min-height:48px}
+input:not([type=checkbox]):not([type=radio]):focus{box-shadow:0 0 0 3px #9de0b920}
+.app-layout{grid-template-columns:205px minmax(0,1fr);gap:22px}
+aside{background:#131e22;border-color:#304147}
+.nav{min-height:48px}
+.nav:hover{background:#223137}
+.nav.active{background:#284138;border-color:#46675b;color:var(--lime)}
+.card .metric{font-size:33px}
+.grid>.card:first-child,.grid>.card:nth-child(2),.grid>.card:nth-child(3){border-top:1px solid #405a52}
+.family{background:#1b2b2b;border-color:#3b5652}
+.family.active,.family:hover{background:#244039}
+.empty{background:#142126;border-color:#405357}
+.notice{background:#20362e;border-color:var(--lime)}
+.titleline h1{font-size:clamp(27px,3vw,38px)}
+#toast{background:#203a30;border-color:#6f9f85}
+@media(max-width:820px){
+  .wrap{width:calc(100% - 36px)}
+  header{padding:13px 18px}
+  .auth{display:flex;flex-direction:column;gap:18px;padding:30px 0 42px}
+  .landing{display:contents}
+  .hero{order:1}
+  .auth>.panel{order:2;position:relative;top:auto;max-width:none;margin:0;padding:22px}
+  .feature-banner{order:3;margin:8px 0 0;padding:20px}
+  .feature-row{order:4;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hero h1{font-size:clamp(32px,6.5vw,46px);margin:15px 0 12px}
+  .hero p{font-size:14px;line-height:1.65}
+  .hero-actions{margin-top:17px;gap:9px}
+  .hero-actions .btn{min-height:43px}
+  .microcopy{display:none}
+}
+@media(max-width:650px){
+  .wrap{width:calc(100% - 32px)}
+  header{min-height:68px;padding:12px 16px}
+  .mark{width:37px;height:37px;font-size:21px}
+  .brand{font-size:16px}
+  .auth{padding:24px 0 33px;gap:18px}
+  .hero h1{font-size:clamp(30px,8.2vw,38px);line-height:1.17}
+  .hero .eyebrow{font-size:10px}
+  .hero-actions .btn{padding:10px 13px}
+  .feature-banner h2{font-size:23px}
+  .feature-row{grid-template-columns:1fr}
+  .feature-row article{padding:12px 14px}
+  .auth>.panel{padding:20px}
+  .app-layout{padding:20px 0 110px}
+  .app-layout>aside{left:0;right:0;bottom:0;transform:none;width:100%;max-width:none;
+    border-radius:16px 16px 0 0;border-color:#35544a;padding:7px 10px max(8px,env(safe-area-inset-bottom));
+    background:#111d21f5;box-shadow:0 -10px 35px #0008}
+  .nav{min-height:49px;font-size:12px;padding:10px 2px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card{padding:16px}
+  .grid>.card:last-child{grid-column:span 2}
+  .titleline{gap:9px;margin-bottom:18px}
+  .chip{font-size:10px}
+  #toast{left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:none}
+}
+@media(max-width:390px){
+  .wrap{width:calc(100% - 28px)}
+  header{padding:10px 14px}
+  .auth>.panel{padding:18px}
+  .hero h1{font-size:30px}
+  .hero-actions .btn{font-size:12px}
+}
+
 </style>
 </head>
 <body>
   <header>
-    <div class="brand"><span class="mark" aria-hidden="true"><span>✕</span></span>
+    <div class="brand"><span class="mark" aria-hidden="true"><span>F</span></span>
       <span><span class="brand-name">FAMILY<strong>HUBS.</strong></span>
       <span class="mini">A XEROX HUB PROJECT</span></span>
     </div>
@@ -300,12 +405,12 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
     <section id="auth" class="auth">
       <div class="landing">
         <div class="hero">
-          <div class="eyebrow"><span class="dot" aria-hidden="true"></span> YOUR FAMILY. YOUR PEACE OF MIND.</div>
-          <h1>Stay closer.<br>Stay safer.<br><em>Stay connected.</em></h1>
-          <p>পরিবারের সবাই থাকুক এক জায়গায়। নিরাপদে Family Member যুক্ত করুন, প্রয়োজনের সময় SOS পাঠান এবং নিজের অনুমতিতে Location Share করুন।</p>
+          <div class="eyebrow"><span class="dot" aria-hidden="true"></span> PRIVATE FAMILY SPACE</div>
+          <h1>এক জায়গায়<br><em>আপনার পরিবার।</em></h1>
+          <p>পরিবারের সদস্যদের যুক্ত করুন, প্রয়োজনের সময় SOS পাঠান এবং নিজের অনুমতিতে Location Share করুন।</p>
           <div class="hero-actions">
             <a href="#auth-panel" class="btn">শুরু করুন <span aria-hidden="true">↗</span></a>
-            <a href="#features" class="btn secondary">Explore features <span aria-hidden="true">→</span></a>
+            <a href="#features" class="btn secondary">সুবিধাগুলো দেখুন <span aria-hidden="true">→</span></a>
           </div>
           <div class="microcopy">FAMILY CONNECTION / SAFETY / CHOICE</div>
         </div>
@@ -347,10 +452,10 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
     <section id="app" class="app-layout hidden">
       <aside>
         <div class="navtitle">Workspace</div>
-        <button class="nav active" data-nav="overview">◇ Overview <span>›</span></button>
-        <button class="nav" data-nav="members">♙ Members <span>›</span></button>
-        <button class="nav" data-nav="safety">♡ Safety <span>›</span></button>
-        <button class="nav" data-nav="account">◉ Account <span>›</span></button>
+        <button class="nav active" data-nav="overview">Overview <span>›</span></button>
+        <button class="nav" data-nav="members">Members <span>›</span></button>
+        <button class="nav" data-nav="safety">Safety <span>›</span></button>
+        <button class="nav" data-nav="account">Account <span>›</span></button>
         <div class="nav-note">Family Hubs Web Beta. No silent tracking, remote device locking or screen capture.</div>
       </aside>
       <main>
