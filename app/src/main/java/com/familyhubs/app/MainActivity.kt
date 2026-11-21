@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private var sosEntries by mutableStateOf<List<FamilySOS>>(emptyList())
     private var locationMap by mutableStateOf<Map<String, FamilyLocation>>(emptyMap())
     private var inviteCode by mutableStateOf("")
+    private var pendingInvite by mutableStateOf("")
     private var tab by mutableIntStateOf(0)
     private var familyListener: ListenerRegistration? = null
     private var memberListener: ListenerRegistration? = null
@@ -102,6 +103,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingInvite = extractInvite(intent)
+        if (pendingInvite.isNotBlank()) tab = 1
         window.statusBarColor = android.graphics.Color.rgb(8, 14, 14)
         window.navigationBarColor = android.graphics.Color.rgb(8, 14, 14)
         firebaseAuth.addAuthStateListener(authListener)
@@ -129,6 +132,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun extractInvite(incoming: Intent?): String {
+        val url = incoming?.data ?: return ""
+        if (url.scheme != "https" || url.host != "app.xeroxhub.site") return ""
+        val code = url.getQueryParameter("invite")?.lowercase() ?: return ""
+        return code.takeIf { Regex("^[0-9a-f]{32}$").matches(it) } ?: ""
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingInvite = extractInvite(intent)
+        if (pendingInvite.isNotBlank()) tab = 1
     }
 
     private fun perform(start: ((Result<Unit>) -> Unit) -> Unit) {
@@ -503,7 +520,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun FamilyTab(user: FirebaseUser) {
         var name by remember { mutableStateOf("") }
-        var joinCode by remember { mutableStateOf("") }
+        var joinCode by remember(pendingInvite) { mutableStateOf(pendingInvite) }
         SectionTitle("Family network", "Your people, securely connected.")
         Subheading("Selected family")
         Text(selected?.name ?: "No family selected", color = Lime,
@@ -556,10 +573,14 @@ class MainActivity : ComponentActivity() {
             enabled = !loading && name.trim().isNotBlank()) { Text("Create family") }
         HorizontalDivider(color = Color(0xFF374736))
         Subheading("Join an existing family")
+        if (pendingInvite.isNotBlank()) {
+            Text("Invite link received. Tap Join family.",
+                color = Lime, style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedTextField(joinCode, onValueChange = { joinCode = it.take(32) },
             label = { Text("32-character private invite") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = { joinFamily(joinCode); joinCode = "" },
+        Button(onClick = { joinFamily(joinCode); pendingInvite = ""; joinCode = "" },
             enabled = !loading && joinCode.length == 32) { Text("Join family") }
     }
 
