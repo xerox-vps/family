@@ -858,7 +858,7 @@ class MainActivity : ComponentActivity() {
     private fun openPrivateDnsSettings() {
         try {
             val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-                Settings.ACTION_PRIVATE_DNS_SETTINGS
+                "android.settings.PRIVATE_DNS_SETTINGS"
             else Settings.ACTION_WIRELESS_SETTINGS
             startActivity(Intent(action))
         } catch (_: Exception) {
