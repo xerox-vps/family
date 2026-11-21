@@ -19,10 +19,6 @@ import android.os.Bundle
 import android.os.BatteryManager
 import android.content.IntentFilter
 import android.os.Looper
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
-import java.net.URLEncoder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,6 +58,12 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.io.File
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 private val Lime = Color(0xFF006E49)
 private val GreenDark = Color(0xFF004C35)
@@ -1071,6 +1073,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val mine = members.firstOrNull { it.uid == user.uid }
+        val myPoint = if (mine?.sharingEnabled == true) locationMap[user.uid] else null
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(
                 Modifier.fillMaxWidth().padding(17.dp),
@@ -1101,18 +1104,35 @@ class MainActivity : ComponentActivity() {
                 val runningLive = LiveLocationService.isRunningFor(family.id, user.uid)
                 // This state bump forces a refresh after the service is requested.
                 val uiRevision = locationServiceRevision
+                val ageSeconds = myPoint?.updatedAt?.time?.let {
+                    ((freshnessClock - it).coerceAtLeast(0L) / 1_000L)
+                }
                 Text(
-                    if (runningLive) "Live update চালু · প্রতি প্রায় ২০ সেকেন্ডে"
-                    else if (mine?.sharingEnabled == true) "আগের লোকেশন শেয়ার করা আছে"
-                    else "Live sharing বন্ধ",
+                    when {
+                        runningLive && ageSeconds != null && ageSeconds <= 120L ->
+                            "Live sharing চলছে · সর্বশেষ আপডেট ${ageSeconds} সেকেন্ড আগে"
+                        runningLive ->
+                            "Live service চালু · নতুন GPS fix-এর অপেক্ষায়"
+                        mine?.sharingEnabled == true -> "আগের লোকেশন শেয়ার করা আছে"
+                        else -> "Live sharing বন্ধ"
+                    },
                     color = if (runningLive) Lime else TextMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (myPoint != null) {
+                    Text(
+                        String.format(
+                            Locale.US, "সর্বশেষ: %.5f, %.5f · নির্ভুলতা ±%.0f মিটার",
+                            myPoint.lat, myPoint.lng, myPoint.accuracy
+                        ),
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Button(
                     onClick = ::requestLiveSharing,
                     enabled = !loading && mine != null && !runningLive,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("লাইভ লোকেশন চালু করুন") }
+                ) { Text(if (runningLive) "লাইভ লোকেশন চলছে" else "লাইভ লোকেশন চালু করুন") }
                 OutlinedButton(
                     onClick = ::requestShareOnce,
                     enabled = !loading && mine != null && !runningLive,
@@ -1122,7 +1142,10 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(
                         onClick = ::stopSharing, enabled = !loading,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("লোকেশন শেয়ার বন্ধ করুন") }
+                    ) {
+                        Text(if (runningLive) "লাইভ বন্ধ করুন ও লোকেশন মুছুন"
+                            else "লোকেশন শেয়ার বন্ধ করুন")
+                    }
                 }
                 Text(
                     "Live sharing শুধু আপনার হাতে চালু হয়; চলার সময় Android-এ স্থায়ী notification " +
@@ -1173,13 +1196,16 @@ class MainActivity : ComponentActivity() {
                                     color = TextMuted,
                                     style = MaterialTheme.typography.bodySmall)
                                 ConsentMapPreview(point)
+                                OutlinedButton(onClick = { openLocationOnMap(point) }) {
+                                    Text("ব্রাউজারে বড় Map খুলুন")
+                                }
                             }
                         }
                     }
                 }
             }
         } else {
-            val ownPoint = if (mine?.sharingEnabled == true) locationMap[user.uid] else null
+            val ownPoint = myPoint
             if (ownPoint == null) {
                 EmptyMessage("আপনি চাইলে Location Share করতে পারেন। তখন নিজের Map Preview-ও দেখতে পারবেন।")
             } else {
@@ -1204,6 +1230,9 @@ class MainActivity : ComponentActivity() {
                                 color = TextMuted,
                                 style = MaterialTheme.typography.bodySmall)
                             ConsentMapPreview(ownPoint)
+                            OutlinedButton(onClick = { openLocationOnMap(ownPoint) }) {
+                                Text("ব্রাউজারে বড় Map খুলুন")
+                            }
                         }
                     }
                 }
@@ -1694,47 +1723,68 @@ private fun LoginScreen(
 
 @Composable
 private fun ConsentMapPreview(point: FamilyLocation) {
-    val lat = point.lat.coerceIn(-90.0,90.0)
-    val lng = point.lng.coerceIn(-180.0,180.0)
-    val box = String.format(
-        Locale.US, "%.6f,%.6f,%.6f,%.6f",
-        (lng-0.008).coerceAtLeast(-180.0), (lat-0.008).coerceAtLeast(-90.0),
-        (lng+0.008).coerceAtMost(180.0), (lat+0.008).coerceAtMost(90.0)
-    )
-    val marker = String.format(Locale.US, "%.6f,%.6f", lat, lng)
-    val url = "https://www.openstreetmap.org/export/embed.html?bbox=" +
-        URLEncoder.encode(box, "UTF-8") + "&layer=mapnik&marker=" +
-        URLEncoder.encode(marker, "UTF-8")
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().height(250.dp),
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = false
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?, request: WebResourceRequest?
-                    ): Boolean {
-                        val target = request?.url ?: return true
-                        return request.isForMainFrame &&
-                            (target.scheme != "https" ||
-                                target.host != "www.openstreetmap.org")
-                    }
+    // No WebView/iframe: render tiles in a native Android MapView.
+    // A map is created only after the member or viewer taps Preview.
+    val lat = point.lat.coerceIn(-90.0, 90.0)
+    val lng = point.lng.coerceIn(-180.0, 180.0)
+    val coords = lat to lng
+    Box(
+        modifier = Modifier.fillMaxWidth().height(300.dp)
+            .background(GreenSoft, RoundedCornerShape(12.dp))
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                Configuration.getInstance().apply {
+                    // OSM tile servers require a stable, identifiable User-Agent.
+                    userAgentValue = "FamilyHubAndroid/0.4.1 (https://app.xeroxhub.site)"
+                    osmdroidBasePath = File(context.cacheDir, "familyhub-osm")
+                    osmdroidTileCache = File(context.cacheDir, "familyhub-osm/tiles")
                 }
+                MapView(context).apply {
+                    setTileSource(TileSourceFactory.MAPNIK)
+                    setMultiTouchControls(true)
+                    controller.setZoom(16.0)
+                    controller.setCenter(GeoPoint(lat, lng))
+                    overlays.add(Marker(this).apply {
+                        position = GeoPoint(lat, lng)
+                        title = "অনুমতিসহ শেয়ার করা অবস্থান"
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    })
+                    tag = coords
+                    onResume()
+                }
+            },
+            update = { map ->
+                // Keep zoom/panning stable unless Firestore supplies new coordinates.
+                if (map.tag != coords) {
+                    map.overlays.filterIsInstance<Marker>().firstOrNull()?.position =
+                        GeoPoint(lat, lng)
+                    map.controller.animateTo(GeoPoint(lat, lng))
+                    map.tag = coords
+                    map.invalidate()
+                }
+            },
+            onRelease = { map ->
+                map.onPause()
+                map.onDetach()
             }
-        },
-        update = { view ->
-            if (view.url != url) view.loadUrl(url)
-        },
-        onRelease = { view ->
-            view.stopLoading()
-            view.destroy()
-        }
+        )
+        Text(
+            "© OpenStreetMap contributors",
+            color = Ink,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(7.dp)
+                .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(5.dp))
+                .padding(horizontal = 6.dp, vertical = 3.dp)
+        )
+    }
+    Text(
+        "Map লোড হতে ইন্টারনেট প্রয়োজন। খালি থাকলে নিচের বড় Map বাটন ব্যবহার করুন।",
+        color = TextMuted, style = MaterialTheme.typography.bodySmall
     )
 }
-
 
 @Composable
 private fun FamilyMemberRow(
