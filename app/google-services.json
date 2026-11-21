@@ -12,7 +12,20 @@
           "package_name": "com.familyhubs.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "481145837343-c43219ki25d78dhcii4234h12gj2akrs.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.familyhubs.app",
+            "certificate_hash": "1327b10d3984e89592a0876c499832f797a15736"
+          }
+        },
+        {
+          "client_id": "481145837343-e732mkbt96m95ae00c5h68fenncuon3q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAXoEebhfJNT-Ogb5KfC3PsKEXRkTNSnEc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "481145837343-e732mkbt96m95ae00c5h68fenncuon3q.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

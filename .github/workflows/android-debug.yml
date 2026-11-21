@@ -30,6 +30,12 @@ jobs:
           if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
           fi
+      # Testing only: keep one debug signing key across workflow runs.
+      # GitHub Actions cache is NOT a secure production keystore store.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: familyhubst-android-debug-keystore-linux-v1
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: Print APK signing certificate fingerprints
