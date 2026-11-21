@@ -1,14 +1,29 @@
 package com.familyhubs.app
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
@@ -20,39 +35,85 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
+import java.util.Locale
+
+private val Lime = Color(0xFFBAF77C)
+private val Dark = Color(0xFF080E0E)
+private val Panel = Color(0xFF141E17)
+private val Ink = Color(0xFFF0F5ED)
+private val TextMuted = Color(0xFFA9B6AA)
+private val familyPalette = darkColorScheme(
+    primary = Lime,
+    onPrimary = Color(0xFF15220F),
+    background = Dark,
+    onBackground = Ink,
+    surface = Panel,
+    onSurface = Ink,
+    secondary = Color(0xFFB5E6A4),
+    onSecondary = Color(0xFF15220F),
+    surfaceVariant = Color(0xFF202D22),
+    onSurfaceVariant = TextMuted,
+    outline = Color(0xFF51604F),
+    error = Color(0xFFFFAEB7)
+)
 
 class MainActivity : ComponentActivity() {
     private val firebaseAuth = FirebaseAuth.getInstance()
     private val auth = AuthRepository(firebaseAuth)
     private val profiles = UserProfileRepository()
+    private val familyRepo = FamilyRepository()
     private var currentUser by mutableStateOf<FirebaseUser?>(null)
     private var info by mutableStateOf("")
     private var loading by mutableStateOf(false)
     private var verificationId by mutableStateOf<String?>(null)
+    private var families by mutableStateOf<List<FamilyInfo>>(emptyList())
+    private var selected by mutableStateOf<FamilyInfo?>(null)
+    private var members by mutableStateOf<List<FamilyMember>>(emptyList())
+    private var sosEntries by mutableStateOf<List<FamilySOS>>(emptyList())
+    private var locationMap by mutableStateOf<Map<String, FamilyLocation>>(emptyMap())
+    private var inviteCode by mutableStateOf("")
+    private var tab by mutableIntStateOf(0)
+    private var familyListener: ListenerRegistration? = null
+    private var memberListener: ListenerRegistration? = null
+    private var sosListener: ListenerRegistration? = null
+    private val locationListeners = mutableListOf<ListenerRegistration>()
     private val credentials by lazy { CredentialManager.create(this) }
-    private val listener = FirebaseAuth.AuthStateListener { instance ->
-        currentUser = instance.currentUser
-        instance.currentUser?.let(profiles::createIfMissing)
+
+    private val requestLocationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions.values.any { it }) sharePositionOnce()
+        else info = "Location permission was denied. Nothing was shared."
+    }
+
+    private val authListener = FirebaseAuth.AuthStateListener { instance ->
+        val next = instance.currentUser
+        if (currentUser?.uid != next?.uid) {
+            detachAll()
+            currentUser = next
+            if (next != null) {
+                profiles.createIfMissing(next)
+                watchFamilies(next)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        currentUser = firebaseAuth.currentUser
-        firebaseAuth.addAuthStateListener(listener)
+        window.statusBarColor = android.graphics.Color.rgb(8, 14, 14)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 14, 14)
+        firebaseAuth.addAuthStateListener(authListener)
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    if (currentUser != null) {
-                        SignedInScreen(currentUser!!, info) {
-                            firebaseAuth.signOut()
-                            verificationId = null
-                            info = "Signed out"
-                            lifecycleScope.launch {
-                                runCatching { credentials.clearCredentialState(ClearCredentialStateRequest()) }
-                            }
-                        }
-                    } else {
+            MaterialTheme(colorScheme = familyPalette, shapes = Shapes(
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(20.dp)
+            )) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Dark) {
+                    val user = currentUser
+                    if (user == null) {
                         LoginScreen(
                             info, loading, verificationId != null,
                             onRegister = { e, p -> perform { cb -> auth.register(e, p, cb) } },
@@ -62,6 +123,8 @@ class MainActivity : ComponentActivity() {
                             onStartPhone = ::startPhone,
                             onVerifyPhone = ::verifyPhone
                         )
+                    } else {
+                        DashboardScreen(user)
                     }
                 }
             }
@@ -74,9 +137,210 @@ class MainActivity : ComponentActivity() {
         start { result ->
             loading = false
             info = result.fold(
-                onSuccess = { "Completed. Check email verification if required." },
+                onSuccess = { "Saved successfully" },
                 onFailure = { it.localizedMessage ?: "Request failed" }
             )
+        }
+    }
+
+    private fun detachSelection() {
+        memberListener?.remove(); memberListener = null
+        sosListener?.remove(); sosListener = null
+        locationListeners.forEach { it.remove() }
+        locationListeners.clear()
+        members = emptyList()
+        sosEntries = emptyList()
+        locationMap = emptyMap()
+    }
+
+    private fun detachAll() {
+        familyListener?.remove(); familyListener = null
+        detachSelection()
+        families = emptyList()
+        selected = null
+        inviteCode = ""
+        tab = 0
+    }
+
+    private fun watchFamilies(user: FirebaseUser) {
+        familyListener?.remove()
+        familyListener = familyRepo.watchFamilies(user, update = { list ->
+            if (firebaseAuth.currentUser?.uid != user.uid) return@watchFamilies
+            val oldId = selected?.id
+            families = list
+            val next = list.firstOrNull { it.id == oldId } ?: list.firstOrNull()
+            if (next?.id != oldId) chooseFamily(next)
+            else selected = next
+        }, fail = { info = it.localizedMessage ?: "Can't load families" })
+    }
+
+    private fun chooseFamily(family: FamilyInfo?) {
+        detachSelection()
+        selected = family
+        inviteCode = ""
+        val user = firebaseAuth.currentUser ?: return
+        if (family == null) return
+        memberListener = familyRepo.watchMembers(family, user.uid, update = { list ->
+            if (selected?.id != family.id) return@watchMembers
+            members = list
+            locationListeners.forEach { it.remove() }
+            locationListeners.clear()
+            locationMap = emptyMap()
+            if (family.role == "owner") {
+                list.filter { it.sharingEnabled }.take(30).forEach { m ->
+                    val sub = familyRepo.watchLocation(family.id, m.uid, update = { loc ->
+                        if (selected?.id != family.id) return@watchLocation
+                        locationMap = if (loc == null) locationMap - m.uid
+                        else locationMap + (m.uid to loc)
+                    }, fail = { /* permission is enforced by Firestore */ })
+                    locationListeners.add(sub)
+                }
+            }
+        }, fail = { info = it.localizedMessage ?: "Can't load members" })
+        if (family.role == "owner") {
+            sosListener = familyRepo.watchSOS(family.id,
+                update = { if (selected?.id == family.id) sosEntries = it },
+                fail = { info = it.localizedMessage ?: "Can't load SOS" })
+        }
+    }
+
+    private fun createFamily(name: String) {
+        val user = firebaseAuth.currentUser ?: return
+        perform { done -> familyRepo.createFamily(user, name, done) }
+    }
+
+    private fun joinFamily(invite: String) {
+        val user = firebaseAuth.currentUser ?: return
+        perform { done -> familyRepo.joinFamily(user, invite, done) }
+    }
+
+    private fun makeInvite() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        loading = true
+        familyRepo.createInvite(user, family) { result ->
+            loading = false
+            result.onSuccess {
+                inviteCode = it
+                info = "Invite created. Code expires after 71 hours."
+            }.onFailure { info = it.localizedMessage ?: "Invite creation failed" }
+        }
+    }
+
+    private fun copyInvite() {
+        if (inviteCode.isEmpty()) return
+        val url = "https://app.xeroxhub.site/?invite=" + inviteCode
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Family Hubs private invite", url))
+        info = "Private invite link copied. Share only with a family member."
+    }
+
+    private fun shareInvite() {
+        if (inviteCode.isEmpty()) return
+        val url = "https://app.xeroxhub.site/?invite=" + inviteCode
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "Join my Family Hubs group: " + url)
+        }
+        startActivity(Intent.createChooser(intent, "Share private invite"))
+    }
+
+    private fun stopSharing() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        perform { done -> familyRepo.setSharing(family.id, user.uid, false, done) }
+    }
+
+    private fun requestShareOnce() {
+        if (selected == null || firebaseAuth.currentUser == null) return
+        val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) sharePositionOnce()
+        else requestLocationPermission.launch(arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ))
+    }
+
+    private fun sharePositionOnce() {
+        val family = selected ?: return
+        val user = firebaseAuth.currentUser ?: return
+        val locManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            info = "No location permission. Nothing was shared."
+            return
+        }
+        val provider = when {
+            locManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+                LocationManager.NETWORK_PROVIDER
+            fine && locManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                LocationManager.GPS_PROVIDER
+            else -> {
+                info = "Turn on Location Services before sharing."
+                return
+            }
+        }
+        loading = true
+        info = "Getting your location. Your family only sees it after you approve sharing."
+        try {
+            val received: (Location?) -> Unit = { location ->
+                if (location == null) {
+                    loading = false
+                    info = "Location unavailable. Try in an area with a signal."
+                } else {
+                    familyRepo.setSharing(family.id, user.uid, true) { consent ->
+                        if (consent.isFailure) {
+                            loading = false
+                            info = consent.exceptionOrNull()?.localizedMessage ?: "Sharing not enabled"
+                        } else {
+                            familyRepo.shareCurrentLocation(
+                                family.id, user.uid,
+                                location.latitude, location.longitude,
+                                location.accuracy.toDouble()
+                            ) { uploaded ->
+                                loading = false
+                                info = uploaded.fold(
+                                    onSuccess = {
+                                        "Location shared once. Disable sharing to delete it."
+                                    },
+                                    onFailure = { it.localizedMessage ?: "Could not share location" }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                locManager.getCurrentLocation(provider, null, mainExecutor) { received(it) }
+            } else {
+                locManager.requestSingleUpdate(provider, object : LocationListener {
+                    override fun onLocationChanged(location: Location) { received(location) }
+                }, Looper.getMainLooper())
+            }
+        } catch (e: Exception) {
+            loading = false
+            info = e.localizedMessage ?: "Could not access location"
+        }
+    }
+
+    private fun sendSOS(message: String) {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        perform { done -> familyRepo.createSOS(family.id, user.uid, message, done) }
+    }
+
+    private fun signOut() {
+        firebaseAuth.signOut()
+        verificationId = null
+        info = "Signed out"
+        lifecycleScope.launch {
+            runCatching { credentials.clearCredentialState(ClearCredentialStateRequest()) }
         }
     }
 
@@ -88,11 +352,9 @@ class MainActivity : ComponentActivity() {
                 val id = resources.getIdentifier("default_web_client_id", "string", packageName)
                 if (id == 0) {
                     loading = false
-                    info = "Google Login needs SHA-1/256 and updated google-services.json"
+                    info = "Google Login needs registered SHA and updated Firebase OAuth configuration."
                     return@launch
                 }
-                // Explicit Google button: use the button flow, not the One Tap
-                // bottom sheet. The bottom sheet can be disabled in account settings.
                 val opt = GetSignInWithGoogleOption.Builder(
                     serverClientId = getString(id)
                 ).build()
@@ -108,16 +370,16 @@ class MainActivity : ComponentActivity() {
                     perform { cb -> auth.google(token, cb) }
                 } else {
                     loading = false
-                    info = "Unsupported Google credential"
+                    info = "Google credential type is not supported."
                 }
             } catch (e: Exception) {
                 loading = false
                 val error = e.localizedMessage.orEmpty()
                 info = when {
                     error.contains("28439") || error.contains("disabled the feature", ignoreCase = true) ->
-                        "Google sign-in prompts may be disabled on this phone. In Google Account settings, enable Sign-in with Google prompts or use email login."
+                        "Google sign-in prompts are disabled on this phone. Try email sign-in."
                     error.contains("canceled", ignoreCase = true) || error.contains("cancelled", ignoreCase = true) ->
-                        "Google sign-in was cancelled."
+                        "Google sign-in cancelled."
                     else -> "Google sign-in unavailable: " + (error.ifBlank { e.javaClass.simpleName })
                 }
             }
@@ -154,8 +416,257 @@ class MainActivity : ComponentActivity() {
         perform { cb -> auth.verifyPhoneCode(id, code.trim(), cb) }
     }
 
+    @Composable
+    private fun DashboardScreen(user: FirebaseUser) {
+        Scaffold(
+            containerColor = Dark,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF152015), tonalElevation = 3.dp) {
+                    listOf("Home", "Family", "Safety", "Account").forEachIndexed { idx, name ->
+                        NavigationBarItem(
+                            selected = tab == idx, onClick = { tab = idx },
+                            icon = { Text(listOf("⌂", "♧", "♡", "◉")[idx]) },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+            }
+        ) { insets ->
+            Column(
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 19.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("FAMILYHUBS.", fontWeight = FontWeight.Black, color = Lime)
+                        Text("YOUR FAMILY. YOUR SPACE.", style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted)
+                    }
+                    AssistChip(onClick = ::signOut, label = { Text("Sign out") })
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Lime)
+                if (info.isNotBlank()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF283224))) {
+                        Text(info, Modifier.padding(13.dp), color = Ink)
+                    }
+                }
+                when(tab) {
+                    0 -> HomeTab()
+                    1 -> FamilyTab(user)
+                    2 -> SafetyTab(user)
+                    else -> AccountTab(user)
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+
+    @Composable
+    private fun HomeTab() {
+        SectionTitle("One family. One place.", "Stay connected. Stay safe.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("Families", families.size.toString(), Modifier.weight(1f))
+            MetricCard("Members", members.size.toString(), Modifier.weight(1f))
+        }
+        SectionTitle("My families", "Select the group you want to manage")
+        if (families.isEmpty()) {
+            EmptyMessage("No families yet. Create or join one from the Family tab.")
+        } else {
+            families.forEach { f ->
+                ElevatedCard(onClick = { chooseFamily(f) }, Modifier.fillMaxWidth(),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = if (selected?.id == f.id) Color(0xFF2A4124) else Panel
+                    )) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text(f.name, fontWeight = FontWeight.Bold)
+                            Text(if (f.role == "owner") "Family owner" else "Family member",
+                                color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(if (selected?.id == f.id) "✓" else "›", color = Lime)
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A281B))) {
+            Column(Modifier.padding(17.dp)) {
+                Text("Private by design", fontWeight = FontWeight.Bold, color = Lime)
+                Spacer(Modifier.height(6.dp))
+                Text("Members choose whether to share their location. Nobody can remotely enable it.",
+                    color = Ink, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    @Composable
+    private fun FamilyTab(user: FirebaseUser) {
+        var name by remember { mutableStateOf("") }
+        var joinCode by remember { mutableStateOf("") }
+        SectionTitle("Family network", "Your people, securely connected.")
+        Subheading("Selected family")
+        Text(selected?.name ?: "No family selected", color = Lime,
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        if (families.size > 1) {
+            families.forEach { family ->
+                FilterChip(
+                    selected = selected?.id == family.id, onClick = { chooseFamily(family) },
+                    label = { Text(family.name) }
+                )
+            }
+        }
+        if (selected != null) {
+            Subheading("Members")
+            if (members.isEmpty()) EmptyMessage("No member data yet.")
+            members.forEach { member ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text(member.name, fontWeight = FontWeight.Bold)
+                            Text(member.role + if (member.uid == user.uid) " · You" else "",
+                                color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(if (member.sharingEnabled) "Sharing" else "Private",
+                            color = if (member.sharingEnabled) Lime else TextMuted)
+                    }
+                }
+            }
+            if (selected?.role == "owner") {
+                Subheading("Invite a member")
+                Text("One-time private share code. Expires in 71 hours.",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = ::makeInvite, enabled = !loading) { Text("Create invite") }
+                if (inviteCode.isNotBlank()) {
+                    SelectionCard(inviteCode)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = ::copyInvite) { Text("Copy link") }
+                        OutlinedButton(onClick = ::shareInvite) { Text("Share invite") }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = Color(0xFF374736))
+        Subheading("Create a family")
+        OutlinedTextField(name, onValueChange = { name = it.take(80) },
+            label = { Text("Family name") }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true)
+        Button(onClick = { createFamily(name); name = "" },
+            enabled = !loading && name.trim().isNotBlank()) { Text("Create family") }
+        HorizontalDivider(color = Color(0xFF374736))
+        Subheading("Join an existing family")
+        OutlinedTextField(joinCode, onValueChange = { joinCode = it.take(32) },
+            label = { Text("32-character private invite") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Button(onClick = { joinFamily(joinCode); joinCode = "" },
+            enabled = !loading && joinCode.length == 32) { Text("Join family") }
+    }
+
+    @Composable
+    private fun SafetyTab(user: FirebaseUser) {
+        var message by remember { mutableStateOf("") }
+        SectionTitle("Your safety, your choice.", "Nothing is shared without your permission.")
+        val family = selected
+        if (family == null) {
+            EmptyMessage("Create or select a family before using safety features.")
+            return
+        }
+        val mine = members.firstOrNull { it.uid == user.uid }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("My location", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("One-time location sharing only. No background tracking.",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Text(if (mine?.sharingEnabled == true) "Sharing ON" else "Sharing OFF",
+                    fontWeight = FontWeight.Bold,
+                    color = if (mine?.sharingEnabled == true) Lime else TextMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = ::requestShareOnce,
+                        enabled = !loading && mine != null) { Text("Share location once") }
+                    if (mine?.sharingEnabled == true) {
+                        OutlinedButton(onClick = ::stopSharing, enabled = !loading) { Text("Stop") }
+                    }
+                }
+            }
+        }
+        if (family.role == "owner") {
+            Subheading("Shared with this family")
+            val consented = members.filter { it.sharingEnabled }
+            if (consented.isEmpty()) EmptyMessage("No member currently shares a location.")
+            consented.forEach { member ->
+                val loc = locationMap[member.uid]
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text(member.name, fontWeight = FontWeight.Bold)
+                        Text(if (loc == null) "Waiting for member to share"
+                        else String.format(Locale.US, "%.5f, %.5f  ±%.0f m",
+                            loc.lat, loc.lng, loc.accuracy),
+                            style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        if (loc != null) {
+                            TextButton(onClick = {
+                                startActivity(Intent(Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://www.google.com/maps?q=" +
+                                        loc.lat + "," + loc.lng)))
+                            }) { Text("View on map ↗") }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = Color(0xFF374736))
+        Subheading("SOS request")
+        Text("This message reaches your family dashboard. It does not call emergency services.",
+            color = TextMuted, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(message, onValueChange = { message = it.take(400) },
+            label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
+        Button(onClick = { sendSOS(message); message = "" }, enabled = !loading,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFAA515A), contentColor = Ink
+            )) { Text("Send SOS to family") }
+        if (family.role == "owner") {
+            Subheading("SOS inbox")
+            if (sosEntries.isEmpty()) EmptyMessage("No SOS reports.")
+            sosEntries.forEach { event ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("SOS · " + event.status.uppercase(Locale.US),
+                            fontWeight = FontWeight.Bold,
+                            color = if (event.status == "active") Color(0xFFFFAEB7) else Lime)
+                        Text(event.message)
+                        if (event.status == "active") {
+                            TextButton(onClick = {
+                                perform { done -> familyRepo.resolveSOS(family.id, event.id, done) }
+                            }) { Text("Mark resolved") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun AccountTab(user: FirebaseUser) {
+        SectionTitle("Your account", "Identity and privacy settings.")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("Signed in as", color = TextMuted)
+                Text(user.email ?: user.phoneNumber ?: "Member", fontWeight = FontWeight.Bold)
+                Text("Email verified: " + if (user.isEmailVerified) "Yes" else "No",
+                    style = MaterialTheme.typography.bodySmall)
+                Text("User ID: " + user.uid,
+                    style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                OutlinedButton(onClick = ::signOut) { Text("Sign out") }
+            }
+        }
+        EmptyMessage("Privacy: location can only be published when you tap Share. " +
+            "Uninstalling the app and removing permissions remain under your control.")
+    }
+
     override fun onDestroy() {
-        firebaseAuth.removeAuthStateListener(listener)
+        firebaseAuth.removeAuthStateListener(authListener)
+        detachAll()
         super.onDestroy()
     }
 }
@@ -234,14 +745,38 @@ private fun LoginScreen(
 }
 
 @Composable
-private fun SignedInScreen(user: FirebaseUser, info: String, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Signed in", style = MaterialTheme.typography.headlineLarge)
-        Text("UID: ${user.uid}")
-        Text("Email: ${user.email ?: "Not provided"}")
-        Text("Verified: ${user.isEmailVerified}")
-        Text("Family invitation and safety tools will be added later.")
-        if (info.isNotBlank()) Text(info)
-        Button(onClick = onSignOut) { Text("Sign out") }
+private fun SectionTitle(title: String, description: String) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = Ink, fontWeight = FontWeight.Black,
+            style = MaterialTheme.typography.headlineMedium)
+        Text(description, color = TextMuted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+@Composable
+private fun Subheading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+}
+@Composable
+private fun EmptyMessage(text: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Text(text, Modifier.fillMaxWidth().padding(18.dp),
+            style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+    }
+}
+@Composable
+private fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            Text(value, color = Lime, fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.headlineLarge)
+        }
+    }
+}
+@Composable
+private fun SelectionCard(text: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF263C22))) {
+        Text(text, Modifier.fillMaxWidth().padding(15.dp), color = Lime,
+            style = MaterialTheme.typography.bodyMedium)
     }
 }
