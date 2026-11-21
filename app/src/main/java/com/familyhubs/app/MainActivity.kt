@@ -12,6 +12,8 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.BatteryManager
+import android.content.IntentFilter
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private var members by mutableStateOf<List<FamilyMember>>(emptyList())
     private var sosEntries by mutableStateOf<List<FamilySOS>>(emptyList())
     private var locationMap by mutableStateOf<Map<String, FamilyLocation>>(emptyMap())
+    private var deviceMap by mutableStateOf<Map<String, FamilyDeviceStatus>>(emptyMap())
     private var inviteCode by mutableStateOf("")
     private var pendingInvite by mutableStateOf("")
     private var tab by mutableIntStateOf(0)
@@ -86,6 +89,7 @@ class MainActivity : ComponentActivity() {
     private var memberListener: ListenerRegistration? = null
     private var sosListener: ListenerRegistration? = null
     private val locationListeners = mutableListOf<ListenerRegistration>()
+    private val deviceListeners = mutableListOf<ListenerRegistration>()
     private val credentials by lazy { CredentialManager.create(this) }
 
     private val requestLocationPermission = registerForActivityResult(
@@ -171,9 +175,12 @@ class MainActivity : ComponentActivity() {
         sosListener?.remove(); sosListener = null
         locationListeners.forEach { it.remove() }
         locationListeners.clear()
+        deviceListeners.forEach { it.remove() }
+        deviceListeners.clear()
         members = emptyList()
         sosEntries = emptyList()
         locationMap = emptyMap()
+        deviceMap = emptyMap()
     }
 
     private fun detachAll() {
@@ -208,7 +215,10 @@ class MainActivity : ComponentActivity() {
             members = list
             locationListeners.forEach { it.remove() }
             locationListeners.clear()
+            deviceListeners.forEach { it.remove() }
+            deviceListeners.clear()
             locationMap = emptyMap()
+            deviceMap = emptyMap()
             if (family.role == "owner") {
                 list.filter { it.sharingEnabled }.take(30).forEach { m ->
                     val sub = familyRepo.watchLocation(family.id, m.uid, update = { loc ->
@@ -217,6 +227,14 @@ class MainActivity : ComponentActivity() {
                         else locationMap + (m.uid to loc)
                     }, fail = { /* permission is enforced by Firestore */ })
                     locationListeners.add(sub)
+                }
+                list.filter { it.deviceSharingEnabled }.take(30).forEach { m ->
+                    val sub = familyRepo.watchDeviceStatus(family.id, m.uid, update = { status ->
+                        if (selected?.id != family.id) return@watchDeviceStatus
+                        deviceMap = if (status == null) deviceMap - m.uid
+                        else deviceMap + (m.uid to status)
+                    }, fail = { /* denied unless the member opts in */ })
+                    deviceListeners.add(sub)
                 }
             }
         }, fail = { info = it.localizedMessage ?: "Can't load members" })
@@ -373,6 +391,46 @@ class MainActivity : ComponentActivity() {
             loading = false
             info = e.localizedMessage ?: "Could not access location"
         }
+    }
+
+    private fun publishDeviceStatus() {
+        val family = selected ?: return
+        val user = firebaseAuth.currentUser ?: return
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+        if (percent !in 0..100) {
+            info = "Battery data is unavailable on this device."
+            return
+        }
+        val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(80)
+        loading = true
+        familyRepo.setDeviceSharing(family.id, user.uid, true) { consent ->
+            if (consent.isFailure) {
+                loading = false
+                info = consent.exceptionOrNull()?.localizedMessage ?: "Could not enable sharing"
+            } else {
+                familyRepo.publishDeviceStatus(
+                    family.id, user.uid, percent, charging, model
+                ) { result ->
+                    loading = false
+                    info = result.fold(
+                        onSuccess = { "Device status shared once. Stop to delete the status." },
+                        onFailure = { it.localizedMessage ?: "Device status unavailable" }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun stopDeviceStatus() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        perform { done -> familyRepo.setDeviceSharing(family.id, user.uid, false, done) }
     }
 
     private fun sendSOS(message: String) {
@@ -574,8 +632,14 @@ class MainActivity : ComponentActivity() {
                             Text(member.role + if (member.uid == user.uid) " · You" else "",
                                 color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(if (member.sharingEnabled) "Sharing" else "Private",
-                            color = if (member.sharingEnabled) Lime else TextMuted)
+                        Column {
+                            Text(if (member.sharingEnabled) "Location ON" else "Location OFF",
+                                color = if (member.sharingEnabled) Lime else TextMuted,
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(if (member.deviceSharingEnabled) "Device ON" else "Device OFF",
+                                color = if (member.deviceSharingEnabled) Lime else TextMuted,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -689,6 +753,45 @@ class MainActivity : ComponentActivity() {
                         enabled = !loading && mine != null) { Text("Share location once") }
                     if (mine?.sharingEnabled == true) {
                         OutlinedButton(onClick = ::stopSharing, enabled = !loading) { Text("Stop") }
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("Device & battery", fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium)
+                Text("Publish your battery percentage, charging state and device model once. " +
+                    "No hidden monitoring or background updates.",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Text(if (mine?.deviceSharingEnabled == true) "Device status ON" else "Device status OFF",
+                    fontWeight = FontWeight.Bold,
+                    color = if (mine?.deviceSharingEnabled == true) Lime else TextMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = ::publishDeviceStatus, enabled = !loading && mine != null) {
+                        Text("Share status")
+                    }
+                    if (mine?.deviceSharingEnabled == true) {
+                        OutlinedButton(onClick = ::stopDeviceStatus, enabled = !loading) {
+                            Text("Stop")
+                        }
+                    }
+                }
+            }
+        }
+        if (family.role == "owner") {
+            Subheading("Shared device status")
+            val consentedDevices = members.filter { it.deviceSharingEnabled }
+            if (consentedDevices.isEmpty()) EmptyMessage("Nobody has shared device status.")
+            consentedDevices.forEach { member ->
+                val status = deviceMap[member.uid]
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(member.name, fontWeight = FontWeight.Bold)
+                        Text(if (status == null) "Waiting for device update"
+                        else status.model + " • " + status.battery + "% • " +
+                            if (status.charging) "Charging" else "Not charging",
+                            style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     }
                 }
             }
