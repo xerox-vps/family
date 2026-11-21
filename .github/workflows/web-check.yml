@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "scripts/smoke_familyhub.py"
       - "tests/web_static.test.mjs"
       - ".github/workflows/web-check.yml"
 
@@ -27,3 +28,5 @@ jobs:
           node --check web/vendor/qrcode.min.js
       - name: Validate page structure, Firebase controls and App Links
         run: node tests/web_static.test.mjs
+      - name: Smoke-test real web server routing and security headers
+        run: python3 scripts/smoke_familyhub.py --selfhost
