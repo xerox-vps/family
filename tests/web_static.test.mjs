@@ -51,6 +51,15 @@ for (const view of expectedViews) {
   assert(html.includes('data-nav="' + view + '"'), "Missing " + view + " navigation");
 }
 assert(html.includes('id="home-members"'), "Home member cards missing");
+assert(html.includes('id="device-board-home"'), "Home device board missing");
+assert(html.includes('id="device-board-family"'), "Family device board missing");
+assert(html.includes('id="feature-roadmap"'), "Feature roadmap missing");
+assert(app.includes('function renderDeviceBoards()'), "Device Board renderer missing");
+assert(app.includes('screen-private') && app.includes('স্ক্রিন শেয়ার চালু নেই'),
+  "Device Board must clearly label screen sharing as disabled");
+assert(app.includes('deviceAge <= 120_000'), "Device snapshots require stale/fresh labeling");
+assert(app.includes('selected.role === "owner" || m.uid === currentUser?.uid'),
+  "Device Board must not show other member details to non-owner");
 for (const id of ["home-location-status", "home-location-detail", "home-warning-count", "home-warning-detail"]) {
   assert(html.includes('id="' + id + '"'), "Missing home status: " + id);
 }
@@ -75,7 +84,7 @@ assert(app.includes('locationAgeLabel'), "Location freshness labeling missing");
 assert(app.includes('if (panel === "location") renderLocations()'),
   "Switching to location must re-check last fix age");
 assert(app.includes('if (currentPanel === "location") renderLocations()') &&
-  app.includes('if (currentPanel === "overview") renderHomeStatus()'),
+  app.includes('if (currentPanel === "overview") { renderHomeStatus(); renderDeviceBoards(); }'),
   "Home and location freshness must update even when devices are idle");
 assert(app.includes('osmEmbedUrl'), "Opt-in map URL builder missing");
 const mapCsp = readFileSync("web/server.py", "utf8");
