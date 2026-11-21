@@ -1,0 +1,39 @@
+name: Deploy Firestore security rules
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-firestore:
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Require Firebase service account credentials
+        shell: bash
+        env:
+          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_CREDENTIALS" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT secret. No Firebase changes were made."
+            exit 1
+          fi
+          # Keep credentials out of logs and source control.
+          umask 077
+          printf '%s' "$FIREBASE_CREDENTIALS" > "$RUNNER_TEMP/firebase-credentials.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-credentials.json" >> "$GITHUB_ENV"
+      - name: Validate and deploy Firestore rules only
+        run: |
+          npx --yes firebase-tools@latest deploy \
+            --only firestore:rules \
+            --project familyhubst \
+            --non-interactive
+      - name: Delete temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-credentials.json"
