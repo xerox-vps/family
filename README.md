@@ -95,11 +95,13 @@ replace debug-only certificate references in App Links.
 ## Direct Android Beta download
 
 - **Website:** https://app.xeroxhub.site
-- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.3.1-beta.apk
-- **Version:** `0.3.1-beta` (`versionCode=4`), `com.familyhubs.app`, Android 8.0+.
-- **Size:** 22,482,537 bytes; **SHA-256:** `35e5f124a4463b414b9a8149ae4c4c4b36be110be34caabcbf7f78aa8b534f47`.
-- **Verification:** GitHub Actions [successful run](https://github.com/xerox-vps/family/actions/runs/44887259633) produced the APK; VPS file SHA-256 matched the extracted artifact, and Web origin smoke checks validated download bytes plus HTTP 206 resume.
-- **Distribution:** debug-signed tester build only; not a Play Store or signed production release. Web Google OAuth authorized domains are still not configured and device-level login/safety tests remain necessary.
+- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.3.2-beta.apk
+- **Version:** `0.3.2-beta` (`versionCode=5`), `com.familyhubs.app`, Android 8.0+.
+- **Size:** 22,498,921 bytes; **SHA-256:** `fe32d7074d1aba6388c5f1bc0b2fbc493b351633ec1731a65bf426d8b1dd6867`.
+- **Verification:** GitHub Actions [successful run](https://github.com/xerox-vps/family/actions/runs/44889774751) produced the APK; VPS copy hash matched the verified artifact, and the smoke tests check HTTP byte ranges and downloaded bytes.
+- **Invitations:** An invited person must sign in or register with their **own** account. The invite link now preserves and prefills the code, surfaces the Join Family form and requires an explicit acceptance. Location sharing remains off by default.
+- **Distribution:** Debug-signed testing APK, not a Play Store production release. Real-device sign-in and family-join flow require end-to-end testing.
+
 
 ## Android APK on a phone
 
