@@ -1,6 +1,7 @@
 package com.familyhubs.app
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -16,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,9 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -244,6 +250,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun revokeInvite() {
+        val code = inviteCode
+        if (code.isBlank()) return
+        loading = true
+        familyRepo.revokeInvite(code) { result ->
+            loading = false
+            info = result.fold(onSuccess = {
+                inviteCode = ""
+                "Invite revoked."
+            }, onFailure = { it.localizedMessage ?: "Couldn't revoke invite" })
+        }
+    }
+
     private fun copyInvite() {
         if (inviteCode.isEmpty()) return
         val url = "https://app.xeroxhub.site/?invite=" + inviteCode
@@ -260,6 +279,16 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, "Join my Family Hubs group: " + url)
         }
         startActivity(Intent.createChooser(intent, "Share private invite"))
+    }
+
+    private fun leaveFamily() {
+        val user = firebaseAuth.currentUser ?: return
+        val family = selected ?: return
+        if (family.role == "owner") {
+            info = "Family owners cannot leave without transferring ownership."
+            return
+        }
+        perform { done -> familyRepo.leaveFamily(family.id, user.uid, done) }
     }
 
     private fun stopSharing() {
@@ -557,11 +586,64 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = ::makeInvite, enabled = !loading) { Text("Create invite") }
                 if (inviteCode.isNotBlank()) {
                     SelectionCard(inviteCode)
+                    val qrBitmap = remember(inviteCode) {
+                        runCatching {
+                            val value = "https://app.xeroxhub.site/?invite=" + inviteCode
+                            val qr = QRCodeWriter().encode(
+                                value, BarcodeFormat.QR_CODE, 400, 400,
+                                mapOf(EncodeHintType.MARGIN to 1)
+                            )
+                            val pixels = IntArray(400 * 400) { index ->
+                                if (qr.get(index % 400, index / 400)) {
+                                    android.graphics.Color.BLACK
+                                } else android.graphics.Color.WHITE
+                            }
+                            Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888).also {
+                                it.setPixels(pixels, 0, 400, 0, 0, 400, 400)
+                            }
+                        }.getOrNull()
+                    }
+                    if (qrBitmap != null) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "Private family invite QR code",
+                                modifier = Modifier.padding(12.dp).size(190.dp)
+                            )
+                        }
+                    }
+                    Text("Scan this QR on the family member's own phone.",
+                        style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = ::copyInvite) { Text("Copy link") }
-                        OutlinedButton(onClick = ::shareInvite) { Text("Share invite") }
+                        OutlinedButton(onClick = ::shareInvite) { Text("Share") }
                     }
+                    TextButton(onClick = ::revokeInvite) { Text("Revoke invite") }
                 }
+            }
+        }
+        if (selected?.role == "member") {
+            var showLeaveConfirmation by remember { mutableStateOf(false) }
+            if (showLeaveConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showLeaveConfirmation = false },
+                    title = { Text("Leave this family?") },
+                    text = { Text("You'll lose access to this family. Your shared location will be deleted.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showLeaveConfirmation = false
+                            leaveFamily()
+                        }) { Text("Leave") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showLeaveConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+            OutlinedButton(onClick = { showLeaveConfirmation = true }) {
+                Text("Leave selected family")
             }
         }
         HorizontalDivider(color = Color(0xFF374736))
