@@ -1338,10 +1338,10 @@ class MainActivity : ComponentActivity() {
     private fun AppUsageTab() {
         var refresh by remember { mutableIntStateOf(0) }
         var countRefresh by remember { mutableIntStateOf(0) }
-        var limit by remember { mutableIntStateOf(UsageInsights.limitMinutes(this)) }
-        val allowed = remember(refresh) { UsageInsights.hasAccess(this) }
+        var limit by remember { mutableIntStateOf(UsageInsights.limitMinutes(this@MainActivity)) }
+        val allowed = remember(refresh) { UsageInsights.hasAccess(this@MainActivity) }
         val usage = remember(refresh, allowed) {
-            if (allowed) UsageInsights.usageMinutesToday(this) else emptyMap()
+            if (allowed) UsageInsights.usageMinutesToday(this@MainActivity) else emptyMap()
         }
         TextButton(onClick = { showUsage = false }) {
             Icon(Icons.Rounded.ArrowBack, contentDescription = null)
@@ -1374,7 +1374,7 @@ class MainActivity : ComponentActivity() {
             UsageInsights.platforms.forEach { platform ->
                 val minutes = usage[platform.id] ?: 0L
                 val count = remember(countRefresh, platform.id) {
-                    UsageInsights.manualClipCount(this, platform)
+                    UsageInsights.manualClipCount(this@MainActivity, platform)
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp),
@@ -1403,7 +1403,7 @@ class MainActivity : ComponentActivity() {
                                     style = MaterialTheme.typography.labelSmall)
                             }
                             OutlinedButton(onClick = {
-                                UsageInsights.incrementManualClip(this, platform)
+                                UsageInsights.incrementManualClip(this@MainActivity, platform)
                                 countRefresh += 1
                             }) { Text("+ ১") }
                         }
@@ -1437,7 +1437,7 @@ class MainActivity : ComponentActivity() {
                             selected = value == limit,
                             onClick = {
                                 limit = value
-                                UsageInsights.setLimitMinutes(this, value)
+                                UsageInsights.setLimitMinutes(this@MainActivity, value)
                             },
                             label = { Text(value.toString() + "মি.") }
                         )
@@ -1446,7 +1446,7 @@ class MainActivity : ComponentActivity() {
                 OutlinedButton(
                     enabled = allowed && usageWarningsEnabled,
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { UsageInsights.notifyIfOverLimit(this) }
+                    onClick = { UsageInsights.notifyIfOverLimit(this@MainActivity) }
                 ) { Text("এখন সতর্কতা পরীক্ষা করুন") }
                 Text("সীমা ছাড়ালে প্রতি অ্যাপে দিনে একবার local warning; কোনো Firebase upload নয়।",
                     color = TextMuted, style = MaterialTheme.typography.labelSmall)
