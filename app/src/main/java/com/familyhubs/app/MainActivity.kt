@@ -319,6 +319,15 @@ class MainActivity : ComponentActivity() {
                     }, fail = { /* Firestore enforces member-only reads */ })
                     locationListeners.add(sub)
                 }
+                // The member may also see their own opt-in device snapshot.
+                list.firstOrNull { it.uid == user.uid && it.deviceSharingEnabled }?.let {
+                    val sub = familyRepo.watchDeviceStatus(family.id, user.uid, update = { state ->
+                        if (selected?.id != family.id) return@watchDeviceStatus
+                        deviceMap = if (state == null) deviceMap - user.uid
+                        else deviceMap + (user.uid to state)
+                    }, fail = { /* private device rules enforced by Firestore */ })
+                    deviceListeners.add(sub)
+                }
             }
         }, fail = { info = it.localizedMessage ?: "Can't load members" })
         if (family.role == "owner") {
@@ -877,16 +886,18 @@ class MainActivity : ComponentActivity() {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Subheading("পরিবারের সদস্য")
+                Subheading("Device Board · পরিবারের ফোন")
                 TextButton(onClick = { tab = 1 }) { Text("সব দেখুন") }
             }
             if (members.isEmpty()) {
                 EmptyMessage("সদস্যদের তালিকা লোড হচ্ছে অথবা এখনও কেউ যুক্ত হয়নি।")
             } else members.forEach { member ->
-                FamilyMemberRow(
-                    member,
-                    battery = deviceMap[member.uid]?.battery,
-                    onClick = { detailMemberUid = member.uid }
+                DeviceBoardCard(
+                    member = member,
+                    device = deviceMap[member.uid],
+                    location = locationMap[member.uid],
+                    onOpen = { detailMemberUid = member.uid },
+                    onLocation = { locationMap[member.uid]?.let(::openLocationOnMap) }
                 )
             }
         }
@@ -957,13 +968,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (selected != null) {
-            Subheading("Members")
+            Subheading("Device Board · Members")
             if (members.isEmpty()) EmptyMessage("No member data yet.")
             members.forEach { member ->
-                FamilyMemberRow(
-                    member,
-                    battery = deviceMap[member.uid]?.battery,
-                    onClick = { detailMemberUid = member.uid }
+                DeviceBoardCard(
+                    member = member,
+                    device = deviceMap[member.uid],
+                    location = locationMap[member.uid],
+                    onOpen = { detailMemberUid = member.uid },
+                    onLocation = { locationMap[member.uid]?.let(::openLocationOnMap) }
                 )
             }
             if (selected?.role == "owner") {
@@ -1468,6 +1481,7 @@ class MainActivity : ComponentActivity() {
             "জরুরি বার্তা ও সদস্যের সম্মতিতে ডিভাইস অবস্থা") { tab = 3 }
         ActionRow(Icons.Rounded.Security, "Private DNS সেটিংস",
             "ফোনের নিজস্ব নিরাপত্তা সেটিংস") { openPrivateDnsSettings() }
+        FeatureRoadmapCard()
         AccountTab(user)
     }
 
@@ -1842,42 +1856,231 @@ private fun ConsentMapPreview(point: FamilyLocation) {
     )
 }
 
+
+/**
+ * A device status board, not remote-screen capture.
+ * Battery, model, and GPS are shown only from opt-in Firestore snapshots.
+ * Android MediaProjection is intentionally absent until a real visible
+ * consent-and-stop flow is implemented.
+ */
 @Composable
-private fun FamilyMemberRow(
+private fun DeviceBoardCard(
     member: FamilyMember,
-    battery: Int?,
-    onClick: () -> Unit
+    device: FamilyDeviceStatus?,
+    location: FamilyLocation?,
+    onOpen: () -> Unit,
+    onLocation: () -> Unit
 ) {
+    val approvedDevice = if (member.deviceSharingEnabled) device else null
+    val approvedLocation = if (member.sharingEnabled) location else null
+    val recentDevice = approvedDevice?.updatedAt?.let {
+        System.currentTimeMillis() - it.time in 0L..120_000L
+    } ?: false
+    val recentLocation = approvedLocation?.updatedAt?.let {
+        System.currentTimeMillis() - it.time in 0L..120_000L
+    } ?: false
+    val battery = approvedDevice?.battery?.takeIf { it in 0..100 }
     Card(
-        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(21.dp),
         colors = CardDefaults.cardColors(containerColor = Panel),
-        modifier = Modifier.fillMaxWidth()
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            Modifier.fillMaxWidth().padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Box(Modifier.size(48.dp).background(GreenSoft, CircleShape),
-                contentAlignment = Alignment.Center) {
-                Text(member.name.take(1).uppercase(Locale.getDefault()),
-                    color = Lime, fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(member.name, color = Ink, fontWeight = FontWeight.Bold)
-                Text(
-                    member.relationship + " · " +
-                        if (member.sharingEnabled) "লোকেশন শেয়ারড" else "লোকেশন প্রাইভেট",
-                    color = TextMuted, style = MaterialTheme.typography.bodySmall
-                )
-                if (battery != null && member.deviceSharingEnabled) {
-                    Text("ব্যাটারি " + battery + "%", color = Lime,
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(43.dp).background(GreenSoft, RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        member.name.take(1).uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Lime
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(member.name, color = Ink, fontWeight = FontWeight.Bold)
+                    Text(member.relationship, color = TextMuted,
                         style = MaterialTheme.typography.labelSmall)
                 }
+                Text(
+                    when {
+                        !member.deviceSharingEnabled -> "প্রাইভেট"
+                        recentDevice -> "সাম্প্রতিক"
+                        else -> "পুরোনো/অজানা"
+                    },
+                    color = if (recentDevice) Lime else TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = "বিস্তারিত",
-                tint = TextMuted)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                DevicePhonePreview(battery, recentLocation, member.sharingEnabled)
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        approvedDevice?.model ?: "Android ফোন",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Ink
+                    )
+                    Text("Battery: " + (battery?.toString()?.plus("%") ?: "শেয়ার হয়নি"),
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Charging: " + if (approvedDevice == null) "—"
+                            else if (approvedDevice.charging) "হ্যাঁ" else "না",
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Location: " + if (approvedLocation == null) "প্রাইভেট/নেই"
+                            else if (recentLocation) "সাম্প্রতিক" else "পুরোনো",
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall
+                    )
+                    Text("Screen Share: বন্ধ", color = TextMuted,
+                        style = MaterialTheme.typography.bodySmall)
+                    if (approvedDevice?.updatedAt != null) {
+                        Text(
+                            "শেষ আপডেট: " + java.text.DateFormat.getDateTimeInstance(
+                                java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
+                            ).format(approvedDevice.updatedAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
+            Text(
+                "এটি ফোনের স্ট্যাটাস লেআউট, লাইভ স্ক্রিন ভিডিও নয়।",
+                style = MaterialTheme.typography.labelSmall, color = TextMuted
+            )
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedButton(
+                    onClick = onOpen,
+                    modifier = Modifier.weight(1f)
+                ) { Text("বিস্তারিত") }
+                if (approvedLocation != null) {
+                    OutlinedButton(
+                        onClick = onLocation,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("লোকেশন") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicePhonePreview(
+    battery: Int?,
+    recentLocation: Boolean,
+    locationEnabled: Boolean
+) {
+    Column(
+        modifier = Modifier.width(116.dp).height(235.dp)
+            .background(Color(0xFF263F33), RoundedCornerShape(23.dp))
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier.width(36.dp).height(5.dp)
+                .background(Color(0xFF081C14), RoundedCornerShape(3.dp))
+        )
+        Column(
+            Modifier.fillMaxWidth().weight(1f)
+                .background(Color(0xFFE3F4E9), RoundedCornerShape(15.dp))
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Family Hub", style = MaterialTheme.typography.labelSmall,
+                    color = GreenDark)
+                Text(battery?.toString()?.plus("%") ?: "—",
+                    style = MaterialTheme.typography.labelSmall, color = GreenDark)
+            }
+            Icon(
+                Icons.Rounded.Smartphone, contentDescription = null,
+                tint = Lime, modifier = Modifier.size(30.dp)
+            )
+            Text("Screen Preview", fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall, color = Ink)
+            Text("স্ক্রিন শেয়ার নেই", color = TextMuted,
+                style = MaterialTheme.typography.labelSmall)
+            HorizontalDivider(color = Color(0xFFACD8BE))
+            Text("ব্যাটারি: " + (battery?.toString()?.plus("%") ?: "—"),
+                color = Ink, style = MaterialTheme.typography.labelSmall)
+            Text(
+                if (!locationEnabled) "লোকেশন: প্রাইভেট"
+                else if (recentLocation) "GPS: সাম্প্রতিক"
+                else "GPS: আপডেট নেই",
+                color = Ink, style = MaterialTheme.typography.labelSmall
+            )
+        }
+        Box(
+            Modifier.width(29.dp).height(3.dp)
+                .background(Color(0xFFB2CCB9), RoundedCornerShape(2.dp))
+        )
+    }
+}
+
+@Composable
+private fun FeatureRoadmapCard() {
+    val features = listOf(
+        Triple("Family Login + Invite / QR", "চালু", true),
+        Triple("Device Board + Phone Layout", "চালু", true),
+        Triple("Live GPS (সম্মতিতে)", "Android-এ আছে", true),
+        Triple("Location Map Preview", "Android-এ আছে", true),
+        Triple("Battery + Device Snapshot", "একবারের আপডেট", true),
+        Triple("SOS Inbox", "চালু", true),
+        Triple("App Usage (নিজের ফোনে)", "চালু", true),
+        Triple("Usage Limit Warning", "চালু", true),
+        Triple("Reels / Shorts Counter", "ম্যানুয়াল", false),
+        Triple("Real Screen Sharing", "বাকি", false),
+        Triple("Location History + Geofence", "বাকি", false),
+        Triple("Private DNS Filtering", "বাকি", false),
+        Triple("Automatic Device Heartbeat", "বাকি", false),
+        Triple("Managed Device Policies", "বাকি", false)
+    )
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(17.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Full Project Feature List", color = Ink, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium)
+            Text("বাস্তবে চালু না হলে সেটাকে সফল বলা হচ্ছে না।",
+                color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            features.forEach { (label, status, ready) ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, modifier = Modifier.weight(1f),
+                        color = Ink, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(8.dp))
+                    Text(status, color = if (ready) Lime else TextMuted,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                HorizontalDivider(color = GreenSoft)
+            }
         }
     }
 }
