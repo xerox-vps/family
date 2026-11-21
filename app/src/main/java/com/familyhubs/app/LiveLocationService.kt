@@ -34,6 +34,8 @@ class LiveLocationService : Service() {
         const val CHANNEL_ID = "family_hub_live_location"
         private const val NOTIFICATION_ID = 3045
         private const val MIN_INTERVAL_MS = 20_000L
+        // No movement threshold: stationary family members should still receive
+        // periodic fresh fixes instead of appearing stale on the dashboard.
 
         @Volatile private var activeFamily: String? = null
         @Volatile private var activeUser: String? = null
@@ -210,14 +212,14 @@ class LiveLocationService : Service() {
         try {
             if (fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER, MIN_INTERVAL_MS, 10f, listener,
+                    LocationManager.GPS_PROVIDER, MIN_INTERVAL_MS, 0f, listener,
                     Looper.getMainLooper()
                 )
                 registered = true
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locationManager.requestLocationUpdates(
-                    LocationManager.NETWORK_PROVIDER, MIN_INTERVAL_MS, 10f, listener,
+                    LocationManager.NETWORK_PROVIDER, MIN_INTERVAL_MS, 0f, listener,
                     Looper.getMainLooper()
                 )
                 registered = true
