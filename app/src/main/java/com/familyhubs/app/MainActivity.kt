@@ -25,6 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,24 +52,26 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val Lime = Color(0xFF9DE0B9)
-private val Dark = Color(0xFF0B1114)
-private val Panel = Color(0xFF162126)
-private val Ink = Color(0xFFEDF4F2)
-private val TextMuted = Color(0xFFB4C1BE)
-private val familyPalette = darkColorScheme(
+private val Lime = Color(0xFF006E49)
+private val GreenDark = Color(0xFF004C35)
+private val GreenSoft = Color(0xFFE3F4E9)
+private val Dark = Color(0xFFF5F9F6)
+private val Panel = Color.White
+private val Ink = Color(0xFF193D2D)
+private val TextMuted = Color(0xFF60796B)
+private val familyPalette = lightColorScheme(
     primary = Lime,
-    onPrimary = Color(0xFF15220F),
+    onPrimary = Color.White,
     background = Dark,
     onBackground = Ink,
     surface = Panel,
     onSurface = Ink,
-    secondary = Color(0xFFB5E6A4),
-    onSecondary = Color(0xFF15220F),
-    surfaceVariant = Color(0xFF223137),
+    secondary = GreenDark,
+    onSecondary = Color.White,
+    surfaceVariant = GreenSoft,
     onSurfaceVariant = TextMuted,
-    outline = Color(0xFF43575B),
-    error = Color(0xFFFFAEB7)
+    outline = Color(0xFFB7D7C4),
+    error = Color(0xFFC73845)
 )
 
 class MainActivity : ComponentActivity() {
@@ -87,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private var inviteCode by mutableStateOf("")
     private var pendingInvite by mutableStateOf("")
     private var tab by mutableIntStateOf(0)
+    private var detailMemberUid by mutableStateOf<String?>(null)
     private var familyListener: ListenerRegistration? = null
     private var memberListener: ListenerRegistration? = null
     private var sosListener: ListenerRegistration? = null
@@ -117,8 +123,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pendingInvite = extractInvite(intent)
         if (pendingInvite.isNotBlank()) tab = 1
-        window.statusBarColor = android.graphics.Color.rgb(11, 17, 20)
-        window.navigationBarColor = android.graphics.Color.rgb(11, 17, 20)
+        window.statusBarColor = android.graphics.Color.rgb(0, 76, 53)
+        window.navigationBarColor = android.graphics.Color.rgb(0, 76, 53)
         firebaseAuth.addAuthStateListener(authListener)
         setContent {
             MaterialTheme(colorScheme = familyPalette, shapes = Shapes(
@@ -192,6 +198,7 @@ class MainActivity : ComponentActivity() {
         selected = null
         inviteCode = ""
         tab = 0
+        detailMemberUid = null
     }
 
     private fun watchFamilies(user: FirebaseUser) {
@@ -524,36 +531,39 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun DashboardScreen(user: FirebaseUser) {
+        val navigation = listOf(
+            Triple("হোম", Icons.Rounded.Home, 0),
+            Triple("পরিবার", Icons.Rounded.People, 1),
+            Triple("লোকেশন", Icons.Rounded.LocationOn, 2),
+            Triple("সুরক্ষা", Icons.Rounded.Favorite, 3),
+            Triple("আরও", Icons.Rounded.MoreHoriz, 4)
+        )
         Scaffold(
             containerColor = Dark,
             bottomBar = {
-                NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
-                    listOf("Home", "Family", "Safety", "Account").forEachIndexed { idx, name ->
+                NavigationBar(
+                    containerColor = Color.White,
+                    tonalElevation = 1.dp
+                ) {
+                    navigation.forEach { (title, symbol, index) ->
                         NavigationBarItem(
-                            selected = tab == idx,
-                            onClick = { tab = idx },
+                            selected = tab == index && detailMemberUid == null,
+                            onClick = { tab = index; detailMemberUid = null },
                             icon = {
-                                Box(
-                                    modifier = Modifier.size(27.dp).background(
-                                        if (tab == idx) Lime else Color(0xFF25373A),
-                                        RoundedCornerShape(9.dp)
-                                    ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        name.take(1),
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (tab == idx) Dark else TextMuted
-                                    )
-                                }
+                                Icon(
+                                    imageVector = symbol,
+                                    contentDescription = title,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             },
-                            label = { Text(name) },
+                            label = { Text(title, style = MaterialTheme.typography.labelSmall) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lime,
                                 selectedTextColor = Lime,
+                                unselectedIconColor = TextMuted,
                                 unselectedTextColor = TextMuted,
-                                indicatorColor = Color.Transparent
+                                indicatorColor = GreenSoft
                             )
                         )
                     }
@@ -561,110 +571,146 @@ class MainActivity : ComponentActivity() {
             }
         ) { insets ->
             Column(
-                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(15.dp)
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(
+                        GreenDark,
+                        RoundedCornerShape(bottomStart = 25.dp, bottomEnd = 25.dp)
+                    ).padding(horizontal = 19.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Family Hubs", fontWeight = FontWeight.Bold, color = Ink,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            selected?.name ?: "Private family workspace",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted
-                        )
-                    }
-                    Surface(
-                        color = Color(0xFF28443A),
-                        shape = RoundedCornerShape(10.dp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            "BETA",
-                            Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                            color = Lime, style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Box(Modifier.size(32.dp).background(Color.White,
+                                RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.People, contentDescription = null,
+                                    tint = GreenDark, modifier = Modifier.size(23.dp))
+                            }
+                            Text("Family Hub", color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        Text("BETA", color = Color(0xFFD1FFE4),
+                            style = MaterialTheme.typography.labelSmall)
                     }
+                    Text(
+                        if (detailMemberUid != null) "সদস্যের বিস্তারিত"
+                        else when (tab) {
+                            0 -> "আমার পরিবার"
+                            1 -> "পরিবারের সদস্য"
+                            2 -> "লোকেশন"
+                            3 -> "নিরাপত্তা ও সুরক্ষা"
+                            else -> "সেটিংস"
+                        },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        selected?.name ?: "আপনার ব্যক্তিগত Family Space",
+                        color = Color(0xFFC5E9D7),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Lime)
-                if (info.isNotBlank()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF253A35))) {
-                        Text(info, Modifier.padding(14.dp), color = Ink)
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    if (loading) LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(), color = Lime)
+                    if (info.isNotBlank()) {
+                        Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+                            Text(info, Modifier.fillMaxWidth().padding(14.dp), color = Ink)
+                        }
                     }
+                    val detail = members.firstOrNull { it.uid == detailMemberUid }
+                    if (detail != null) {
+                        MemberDetailTab(detail, user)
+                    } else {
+                        when (tab) {
+                            0 -> HomeTab()
+                            1 -> FamilyTab(user)
+                            2 -> LocationTab(user)
+                            3 -> SafetyTab(user)
+                            else -> MoreTab(user)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
-                when (tab) {
-                    0 -> HomeTab()
-                    1 -> FamilyTab(user)
-                    2 -> SafetyTab(user)
-                    else -> AccountTab(user)
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
 
     @Composable
     private fun HomeTab() {
-        SectionTitle("Family overview", "Everything important, in one private place.")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard("Families", families.size.toString(), Modifier.weight(1f))
-            MetricCard("Members", members.size.toString(), Modifier.weight(1f))
+        Text("পরিবারের সারসংক্ষেপ", style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold, color = Ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            MetricCard("পরিবার", families.size.toString(), Modifier.weight(1f))
+            MetricCard("সদস্য", members.size.toString(), Modifier.weight(1f))
+            MetricCard("সক্রিয় SOS",
+                sosEntries.count { it.status == "active" }.toString(), Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = { tab = 1 }, modifier = Modifier.weight(1f)
-            ) { Text(if (families.isEmpty()) "Get started" else "Members") }
-            OutlinedButton(
-                onClick = { tab = 2 }, modifier = Modifier.weight(1f)
-            ) { Text("Safety") }
-        }
-        Subheading("My families")
         if (families.isEmpty()) {
-            EmptyMessage("No families yet. Create or join a family to get started.")
+            EmptyMessage("এখনও কোনো পরিবার নেই। Family ট্যাব থেকে তৈরি করুন বা যোগ দিন।")
         } else {
-            families.forEach { family ->
-                ElevatedCard(
-                    onClick = { chooseFamily(family) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (selected?.id == family.id)
-                            Color(0xFF27443B) else Panel
-                    )
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+            if (families.size > 1) {
+                Subheading("আমার পরিবার")
+                families.forEach { family ->
+                    Card(
+                        onClick = { chooseFamily(family) },
+                        colors = CardDefaults.cardColors(containerColor = Panel)
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(family.name, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (family.role == "owner") "Family owner" else "Family member",
-                                color = TextMuted, style = MaterialTheme.typography.bodySmall
-                            )
+                        Row(Modifier.fillMaxWidth().padding(15.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text(family.name, fontWeight = FontWeight.Bold, color = Ink)
+                                Text(if (family.role == "owner") "Admin" else "Member",
+                                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (selected?.id == family.id) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected",
+                                    tint = Lime)
+                            } else Icon(Icons.Rounded.ChevronRight, contentDescription = "Select",
+                                tint = Lime)
                         }
-                        Text(if (selected?.id == family.id) "Selected" else "Open",
-                            color = Lime, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.fillMaxWidth().padding(17.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Sharing stays your choice", fontWeight = FontWeight.Bold, color = Ink)
-                Text(
-                    "Members share their location or device status only when they choose. " +
-                        "You can stop sharing at any time.",
-                    color = TextMuted, style = MaterialTheme.typography.bodySmall
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Subheading("পরিবারের সদস্য")
+                TextButton(onClick = { tab = 1 }) { Text("সব দেখুন") }
+            }
+            if (members.isEmpty()) {
+                EmptyMessage("সদস্যদের তালিকা লোড হচ্ছে অথবা এখনও কেউ যুক্ত হয়নি।")
+            } else members.forEach { member ->
+                FamilyMemberRow(
+                    member,
+                    battery = deviceMap[member.uid]?.battery,
+                    onClick = { detailMemberUid = member.uid }
                 )
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Lime)
+                Column {
+                    Text("গোপনীয়তা আপনার নিয়ন্ত্রণে",
+                        fontWeight = FontWeight.Bold, color = Ink)
+                    Text("সদস্য নিজে অনুমতি দিলে তবেই অবস্থান বা ডিভাইসের তথ্য শেয়ার হবে।",
+                        style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                }
             }
         }
     }
