@@ -250,9 +250,9 @@ class MainActivity : ComponentActivity() {
         perform { done -> familyRepo.createFamily(user, name, done) }
     }
 
-    private fun joinFamily(invite: String) {
+    private fun joinFamily(invite: String, relationship: String) {
         val user = firebaseAuth.currentUser ?: return
-        perform { done -> familyRepo.joinFamily(user, invite, done) }
+        perform { done -> familyRepo.joinFamily(user, invite, relationship, done) }
     }
 
     private fun makeInvite() {
@@ -608,6 +608,7 @@ class MainActivity : ComponentActivity() {
     private fun FamilyTab(user: FirebaseUser) {
         var name by remember { mutableStateOf("") }
         var joinCode by remember(pendingInvite) { mutableStateOf(pendingInvite) }
+        var relationship by remember { mutableStateOf("") }
         SectionTitle("Family network", "Your people, securely connected.")
         Subheading("Selected family")
         Text(selected?.name ?: "No family selected", color = Lime,
@@ -629,7 +630,8 @@ class MainActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text(member.name, fontWeight = FontWeight.Bold)
-                            Text(member.role + if (member.uid == user.uid) " · You" else "",
+                            Text(member.relationship + " · " + member.role +
+                                if (member.uid == user.uid) " · You" else "",
                                 color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         }
                         Column {
@@ -726,7 +728,14 @@ class MainActivity : ComponentActivity() {
         OutlinedTextField(joinCode, onValueChange = { joinCode = it.take(32) },
             label = { Text("32-character private invite") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = { joinFamily(joinCode); pendingInvite = ""; joinCode = "" },
+        OutlinedTextField(relationship, onValueChange = { relationship = it.take(40) },
+            label = { Text("Relationship (Parent, Partner, Child, Sibling...)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Button(onClick = {
+            joinFamily(joinCode, relationship)
+            pendingInvite = ""
+            joinCode = ""
+        },
             enabled = !loading && joinCode.length == 32) { Text("Join family") }
     }
 
