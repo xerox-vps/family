@@ -17,6 +17,18 @@ android {
         versionName = "0.1.0"
     }
 
+    // CI testing only: explicitly use the stable cached debug keystore.
+    signingConfigs {
+        getByName("debug") {
+            if (System.getenv("GITHUB_ACTIONS") == "true") {
+                storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
