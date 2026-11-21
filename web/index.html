@@ -400,7 +400,7 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
           <div id="safety-details" class="two hidden">
             <div class="stack">
               <div class="card">
-                <h2>My location</h2><p class="small-txt">Sharing works while this page remains active and your browser grants access. This is not an Android background tracker.</p>
+                <h2>My location</h2><p class="small-txt">Location updates are sent while this page is open. The last shared location remains visible until you stop sharing.</p>
                 <div class="line"><span id="location-status" class="chip">Not sharing</span><button id="toggle-location" class="btn">Start sharing</button></div>
                 <p id="my-location" class="help">No location stored on this device yet.</p>
               </div>
@@ -412,6 +412,9 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
             <div class="card">
               <h2>Family safety updates</h2><p class="help">Only members who opt in can be located.</p>
               <div id="shared-locations" class="stack"><div class="empty">No shared locations</div></div>
+              <div class="rule"></div><h3>Device &amp; battery</h3>
+              <p class="help">Only status explicitly published by a family member.</p>
+              <div id="devices-list" class="stack"><div class="empty">No shared device data</div></div>
               <div class="rule"></div><h3>SOS inbox</h3><div id="sos-list" class="stack"></div>
             </div>
           </div>
