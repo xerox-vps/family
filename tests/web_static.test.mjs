@@ -103,10 +103,10 @@ const mapCsp = readFileSync("web/server.py", "utf8");
 assert(mapCsp.includes("frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org"),
   "CSP does not permit consented map preview");
 assert(html.includes('id="android-download"'), "Android download section missing");
-assert(html.includes('href="/downloads/FamilyHub-0.5.0-beta.apk"'), "Versioned APK button missing");
-assert(html.includes('download="FamilyHub-0.5.0-beta.apk"'), "APK download hint missing");
+assert(html.includes('href="/downloads/FamilyHub-0.5.1-beta.apk"'), "Versioned APK button missing");
+assert(html.includes('download="FamilyHub-0.5.1-beta.apk"'), "APK download hint missing");
 const staticServer = readFileSync("web/server.py", "utf8");
-assert(staticServer.includes('APK_FILE = "FamilyHub-0.5.0-beta.apk"'), "APK route version mismatch");
+assert(staticServer.includes('APK_FILE = "FamilyHub-0.5.1-beta.apk"'), "APK route version mismatch");
 assert(staticServer.includes('application/vnd.android.package-archive'), "APK MIME declaration missing");
 assert(staticServer.includes('Accept-Ranges'), "APK resume support missing");
 assert(adminHTML.includes("Family Hub business console visual system"),
