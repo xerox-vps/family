@@ -21,6 +21,11 @@ CSP = ("default-src 'self'; "
 class Handler(BaseHTTPRequestHandler):
     server_version = "FamilyHubsWeb/0.2"
     sys_version = ""
+    def log_message(self, format, *args):
+        # Request URLs may contain secret invitation codes or OAuth query values.
+        # Suppress Python's default request logging to keep those out of journald.
+        return
+
     def do_GET(self): self.respond(head_only=False)
     def do_HEAD(self): self.respond(head_only=True)
     def do_POST(self): self.respond(head_only=False, method_not_allowed=True)
@@ -52,6 +57,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        if host == "admin.xeroxhub.site":
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)")
         if content_type.startswith("text/html"):
