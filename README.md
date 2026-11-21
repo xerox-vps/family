@@ -9,6 +9,8 @@
 - **Firebase project:** `familyhubst`
 - **Android applicationId:** `com.familyhubs.app`
 - **Repository:** https://github.com/xerox-vps/family
+- **Deployment & smoke test report:** [DEPLOYMENT.md](DEPLOYMENT.md) (16/16 origin checks, Cloudflare routing, Firebase read-only security tests).
+- **Known login blocker:** Firebase Auth authorized domains do not yet include `app.xeroxhub.site`. The read-only Firebase plugin cannot patch this; in an authenticated Cloud Shell run `python3 scripts/configure_auth_domains.py --apply` after pulling the repository.
 
 ## Bangladesh design refresh (2026-11-21)
 
