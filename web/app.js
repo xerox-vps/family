@@ -256,6 +256,7 @@ function renderMembers() {
   $("toggle-location").textContent = own?.sharingEnabled ? "শেয়ার বন্ধ করুন" : "লোকেশন শেয়ার করুন";
   $("toggle-location").classList.toggle("danger", !!own?.sharingEnabled);
   renderHomeStatus();
+  renderDeviceBoards();
   if (!selected) return;
   $("members-list").innerHTML = members.length
     ? members.map(m => '<div class="member line"><div class="flex"><span class="avatar">' +
@@ -311,7 +312,7 @@ function refreshLocationListeners() {
 setInterval(() => {
   if (!currentUser || !selected) return;
   if (currentPanel === "location") renderLocations();
-  if (currentPanel === "overview") renderHomeStatus();
+  if (currentPanel === "overview") { renderHomeStatus(); renderDeviceBoards(); }
 }, 30_000);
 function locationAgeLabel(stamp) {
   const millis = stamp?.toMillis?.();
@@ -428,6 +429,7 @@ function renderLocations() {
     });
   });
   renderMapPreview();
+  renderDeviceBoards();
 }
 $("map-preview-close").addEventListener("click", () => {
   previewMemberUid = null;
@@ -440,10 +442,110 @@ $("map-preview-load").addEventListener("click", () => {
   previewMapLoaded = true;
   renderMapPreview();
 });
+
+/**
+ * Consent-first Device Board. Phone-shaped tiles are a schematic status view,
+ * NEVER a screenshot or an implied remote screen stream.
+ * Only real Firestore snapshots are presented as actual device information.
+ */
+function renderDeviceBoards() {
+  const home = $("device-board-home");
+  const family = $("device-board-family");
+  if (!home && !family) return;
+  const allowed = selected ? members.filter(m =>
+    selected.role === "owner" || m.uid === currentUser?.uid
+  ) : [];
+  const body = allowed.length ? allowed.map(m => {
+    const status = m.deviceSharingEnabled ? deviceMap.get(m.uid) : null;
+    const location = m.sharingEnabled ? locationMap.get(m.uid) : null;
+    const position = validSharedPosition(location) ? location : null;
+    const deviceTime = status?.updatedAt?.toMillis?.() || 0;
+    const deviceAge = deviceTime ? Math.max(0, Date.now() - deviceTime) : null;
+    const deviceFresh = deviceAge !== null && deviceAge <= 120_000;
+    const ageLabel = deviceAge === null ? "কোনো স্ট্যাটাস নেই"
+      : deviceFresh ? "সাম্প্রতিক আপডেট"
+      : Math.floor(deviceAge / 60000) + " মিনিট আগের তথ্য";
+    const battery = status && Number.isFinite(Number(status.battery))
+      ? Math.min(100, Math.max(0, Math.round(Number(status.battery)))) : null;
+    const model = status?.model ? escapeHtml(status.model) : "Android ফোন";
+    const locAge = position ? locationAgeLabel(position.updatedAt) : null;
+    const locText = !m.sharingEnabled ? "লোকেশন প্রাইভেট"
+      : !position ? "GPS আপডেট আসেনি" : locAge.text;
+    const batteryText = battery === null ? "ব্যাটারি শেয়ার হয়নি" : battery + "% ব্যাটারি";
+    const updatedBadge = !m.deviceSharingEnabled ? "ডিভাইস প্রাইভেট"
+      : (deviceFresh ? "সাম্প্রতিক ডিভাইস আপডেট" : "পুরোনো / অনুপস্থিত আপডেট");
+    const uid = escapeHtml(m.uid);
+    return '<article class="device-board-card">' +
+      '<div class="device-board-top"><span class="device-board-avatar">' +
+        escapeHtml((m.displayName || "F").slice(0,1).toUpperCase()) +
+        '</span><span class="device-board-identity"><strong>' +
+        escapeHtml(m.displayName || "Family member") + '</strong><small>' +
+        escapeHtml(m.relationship || "Family member") + ' · ' +
+        (m.uid === currentUser?.uid ? "নিজের ফোন" : "পরিবারের ফোন") +
+        '</small></span><span class="device-board-connection ' +
+        (deviceFresh ? 'is-recent' : '') + '">' +
+        escapeHtml(updatedBadge) + '</span></div>' +
+      '<div class="device-board-main">' +
+        '<div class="device-phone" aria-label="ফোনের স্ট্যাটাস প্রিভিউ, লাইভ স্ক্রিন নয়">' +
+          '<div class="device-phone-notch"></div>' +
+          '<div class="device-phone-screen">' +
+            '<div class="device-phone-status"><span>Family Hub</span><span>' +
+              (battery === null ? '—' : battery + '%') + '</span></div>' +
+            '<div class="device-phone-icon" aria-hidden="true">⌁</div>' +
+            '<strong>Screen Preview</strong>' +
+            '<span class="screen-private">স্ক্রিন শেয়ার চালু নেই</span>' +
+            '<div class="screen-preview-divider"></div>' +
+            '<span class="phone-line">⌖ ' + escapeHtml(locText) + '</span>' +
+            '<span class="phone-line">▣ ' + escapeHtml(batteryText) + '</span>' +
+            '<span class="phone-line">◷ ' + escapeHtml(ageLabel) + '</span>' +
+          '</div><div class="device-phone-home"></div>' +
+        '</div>' +
+        '<div class="device-board-info">' +
+          '<div class="device-board-model">' + model + '</div>' +
+          '<div class="device-board-facts">' +
+            '<div><span>Battery</span><strong>' +
+              (battery === null ? '—' : battery + '%') + '</strong></div>' +
+            '<div><span>Charging</span><strong>' +
+              (status ? (status.charging ? 'হ্যাঁ' : 'না') : '—') + '</strong></div>' +
+            '<div><span>Location</span><strong>' +
+              (position ? (locAge.fresh ? 'সাম্প্রতিক' : 'পুরোনো') : '—') + '</strong></div>' +
+            '<div><span>Screen Share</span><strong>বন্ধ</strong></div>' +
+          '</div><p class="device-board-age">' +
+          (status ? 'ডিভাইস স্ট্যাটাস: ' + escapeHtml(niceDate(status.updatedAt))
+            : 'সদস্য নিজে ডিভাইস স্ট্যাটাস শেয়ার করলে এখানে দেখা যাবে।') +
+          '</p>' +
+          (position ? '<button type="button" class="btn secondary small board-location" data-board-location="' +
+            uid + '">লোকেশন দেখুন</button>' : '') +
+          '<div class="board-warning">ফোনের ছবি একটি স্ট্যাটাস লেআউট, আসল লাইভ স্ক্রিন নয়।</div>' +
+        '</div>' +
+      '</div></article>';
+  }).join("") : '<div class="empty">' +
+    (selected ? 'এখনো কোনো Family Member পাওয়া যায়নি।'
+      : 'Device Board দেখতে আগে পরিবার তৈরি করুন বা আমন্ত্রণ গ্রহণ করুন।') + '</div>';
+  for (const container of [home, family]) {
+    if (!container) continue;
+    container.innerHTML = body;
+    container.querySelectorAll("[data-board-location]").forEach(button => {
+      button.addEventListener("click", () => {
+        const uid = button.dataset.boardLocation;
+        if (!selected || !(selected.role === "owner" || uid === currentUser?.uid)) return;
+        const m = members.find(p => p.uid === uid && p.sharingEnabled);
+        if (!m || !validSharedPosition(locationMap.get(uid))) return;
+        setPanel("location");
+        previewMemberUid = uid;
+        previewMapLoaded = false;
+        renderMapPreview();
+      });
+    });
+  }
+  if ($("device-board-count")) $("device-board-count").textContent =
+    allowed.length + " টি সদস্যের ফোন";
+}
 function refreshDeviceListeners() {
   unsubDevices.forEach(fn => fn()); unsubDevices = [];
   deviceMap.clear();
   renderDevices();
+  renderDeviceBoards();
   if (!selected || selected.role !== "owner") return;
   const familyId = selected.id;
   for (const member of members.filter(m => m.deviceSharingEnabled).slice(0, 30)) {
@@ -454,10 +556,12 @@ function refreshDeviceListeners() {
         if (snapshot.exists()) deviceMap.set(member.uid, snapshot.data());
         else deviceMap.delete(member.uid);
         renderDevices();
+        renderDeviceBoards();
       },
       err => {
         deviceMap.delete(member.uid);
         renderDevices();
+        renderDeviceBoards();
         if (err.code !== "permission-denied") toast(errorText(err), true);
       }
     );
