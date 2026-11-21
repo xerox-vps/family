@@ -1240,62 +1240,62 @@ private fun LoginScreen(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(horizontal = 17.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(46.dp).background(Lime, RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("F", color = Dark, style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black)
+        Column(
+            Modifier.fillMaxWidth().background(
+                GreenDark, RoundedCornerShape(22.dp)
+            ).padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(63.dp).background(Color.White, RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.People, contentDescription = null,
+                    tint = GreenDark, modifier = Modifier.size(39.dp))
             }
-            Column {
-                Text("Family Hubs", style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = Ink)
-                Text("PRIVATE FAMILY SPACE", style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted)
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Your family. One place.", color = Ink,
-                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-            Text("Create your private family group and stay in touch.",
-                color = TextMuted, style = MaterialTheme.typography.bodyMedium)
+            Text("Family Hub", style = MaterialTheme.typography.headlineMedium,
+                color = Color.White, fontWeight = FontWeight.Bold)
+            Text("পরিবারের নিরাপত্তা ও যোগাযোগ",
+                color = Color(0xFFD0F2E0), style = MaterialTheme.typography.bodyMedium)
+            Text("আপনার পরিবার, এক জায়গায়",
+                color = Color.White, style = MaterialTheme.typography.bodySmall)
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Panel)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(18.dp),
+                Modifier.fillMaxWidth().padding(19.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text("আপনার অ্যাকাউন্টে লগইন করুন",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, color = Ink)
+                Text("পরিবারের সব তথ্য একটি অ্যাকাউন্টে।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !usePhone,
                         onClick = { usePhone = false },
-                        label = { Text("Email") }
+                        label = { Text("ইমেইল") }
                     )
                     FilterChip(
                         selected = usePhone,
                         onClick = { usePhone = true },
-                        label = { Text("Phone OTP") }
+                        label = { Text("ফোন OTP") }
                     )
                 }
-                Text(if (usePhone) "Verify your phone" else "Sign in to continue",
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (!usePhone) {
                     OutlinedTextField(
-                        email, { email = it },
-                        label = { Text("Email address") },
+                        email, { email = it.trim().take(120) },
+                        label = { Text("ইমেইল") },
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         password, { password = it },
-                        label = { Text("Password") },
+                        label = { Text("পাসওয়ার্ড") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
@@ -1303,60 +1303,129 @@ private fun LoginScreen(
                         onClick = { onLogin(email, password) },
                         enabled = !loading && email.isNotBlank() && password.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Sign in") }
+                    ) { Text("লগইন") }
                     OutlinedButton(
                         onClick = { onRegister(email, password) },
                         enabled = !loading && email.isNotBlank() && password.length >= 6,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Create account") }
+                    ) { Text("নতুন অ্যাকাউন্ট তৈরি করুন") }
                     TextButton(
                         onClick = { onReset(email) },
                         enabled = !loading && email.isNotBlank()
-                    ) { Text("Forgot password?") }
-                    HorizontalDivider(color = Color(0xFF35474B))
+                    ) { Text("পাসওয়ার্ড ভুলে গেছেন?") }
+                    HorizontalDivider(color = GreenSoft)
                     OutlinedButton(
-                        onClick = onGoogle,
-                        enabled = !loading,
+                        onClick = onGoogle, enabled = !loading,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Continue with Google") }
+                    ) { Text("Google দিয়ে লগইন করুন") }
                 } else {
                     OutlinedTextField(
                         phone, { phone = it },
-                        label = { Text("Phone number (+880...)") },
+                        label = { Text("ফোন নম্বর (+880...)") },
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                     Button(
                         onClick = { onStartPhone(phone) },
                         enabled = !loading && phone.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Send SMS code") }
+                    ) { Text("OTP পাঠান") }
                     if (hasPhoneCode) {
                         OutlinedTextField(
-                            code, { code = it },
-                            label = { Text("6-digit SMS code") },
+                            code, { code = it.take(6) },
+                            label = { Text("৬ সংখ্যার OTP") },
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
                         Button(
                             onClick = { onVerifyPhone(code) },
                             enabled = !loading && Regex("^[0-9]{6}$").matches(code),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Verify code") }
+                        ) { Text("OTP যাচাই করুন") }
                     }
-                    Text("Real SMS may require Firebase billing. Never share an OTP.",
+                    Text("বাস্তব SMS-এর জন্য Firebase billing প্রয়োজন হতে পারে।",
                         color = TextMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (info.isNotBlank()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF253A35))) {
+            Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
                 Text(info, modifier = Modifier.fillMaxWidth().padding(14.dp), color = Ink)
             }
         }
-        Text(
-            "Location and device status are only shared when you choose.",
-            color = TextMuted, style = MaterialTheme.typography.bodySmall
-        )
+        Text("শুধু অনুমতি দেওয়া তথ্যই পরিবারের সাথে শেয়ার করা হয়।",
+            modifier = Modifier.fillMaxWidth(), color = TextMuted,
+            style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun FamilyMemberRow(
+    member: FamilyMember,
+    battery: Int?,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(Modifier.size(48.dp).background(GreenSoft, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text(member.name.take(1).uppercase(Locale.getDefault()),
+                    color = Lime, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(member.name, color = Ink, fontWeight = FontWeight.Bold)
+                Text(
+                    member.relationship + " · " +
+                        if (member.sharingEnabled) "লোকেশন শেয়ারড" else "লোকেশন প্রাইভেট",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall
+                )
+                if (battery != null && member.deviceSharingEnabled) {
+                    Text("ব্যাটারি " + battery + "%", color = Lime,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = "বিস্তারিত",
+                tint = TextMuted)
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Panel)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            Box(Modifier.size(40.dp).background(GreenSoft, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Lime,
+                    modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, color = Ink)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null,
+                tint = TextMuted)
+        }
     }
 }
 
@@ -1382,7 +1451,7 @@ private fun EmptyMessage(text: String) {
 @Composable
 private fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Panel)) {
-        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, color = TextMuted, style = MaterialTheme.typography.bodySmall)
             Text(value, color = Lime, fontWeight = FontWeight.Black,
                 style = MaterialTheme.typography.headlineLarge)
@@ -1391,8 +1460,8 @@ private fun MetricCard(title: String, value: String, modifier: Modifier = Modifi
 }
 @Composable
 private fun SelectionCard(text: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF263C22))) {
-        Text(text, Modifier.fillMaxWidth().padding(15.dp), color = Lime,
+    Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+        Text(text, Modifier.fillMaxWidth().padding(15.dp), color = Ink,
             style = MaterialTheme.typography.bodyMedium)
     }
 }
