@@ -75,6 +75,7 @@ let unsubLocations = [];
 let unsubDevices = [];
 let mode = "login";
 let currentPanel = "overview";
+let activeSosCount = null;
 let previewMemberUid = null;
 let previewMapLoaded = false;
 // A private invite does not grant access on its own. Preserve the code until the
@@ -96,6 +97,7 @@ function stopListeners() {
   selected = null;
   members = [];
   locationMap.clear();
+  activeSosCount = null;
   previewMemberUid = null;
   previewMapLoaded = false;
   if ($("map-preview-frame")) $("map-preview-frame").removeAttribute("src");
@@ -109,12 +111,14 @@ function stopWatchOnly() {
 }
 function setPanel(panel) {
   currentPanel = panel;
+  const primary = panel === "location" || panel === "safety" ? "overview" : panel;
   for (const tab of ["overview", "members", "location", "safety", "account"]) {
     $(tab + "-panel").classList.toggle("hidden", panel !== tab);
-    const item = document.querySelector('[data-nav="' + tab + '"]');
-    item?.classList.toggle("active", panel === tab);
-    item?.setAttribute("aria-current", panel === tab ? "page" : "false");
+    const item = document.querySelector('.app-layout>aside .nav[data-nav="' + tab + '"]');
+    item?.classList.toggle("active", primary === tab);
+    item?.setAttribute("aria-current", primary === tab ? "page" : "false");
   }
+  renderHomeStatus();
   if (panel === "members" || panel === "location" || panel === "safety") renderSelection();
   // A location that was fresh ten minutes ago must not still say "live"
   // when someone opens the tab without a new Firestore event.
@@ -187,7 +191,7 @@ async function selectFamily(id) {
   unsubSos?.(); unsubSos = null;
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
   unsubDevices.forEach(fn => fn()); unsubDevices = [];
-  locationMap.clear(); deviceMap.clear(); members = [];
+  locationMap.clear(); deviceMap.clear(); members = []; activeSosCount = null;
   previewMemberUid = null;
   previewMapLoaded = false;
   $("map-preview-frame").removeAttribute("src");
@@ -205,7 +209,13 @@ async function selectFamily(id) {
       renderMembers(); refreshLocationListeners(); refreshDeviceListeners();
     }, err => toast(errorText(err), true));
     unsubSos = onSnapshot(query(collection(db, "families", fid, "sos"), orderBy("createdAt", "desc"), limit(12)),
-      snapshot => { if (selected?.id === fid) renderSOS(snapshot.docs.map(d => ({id:d.id, ...d.data()}))); },
+      snapshot => {
+        if (selected?.id !== fid) return;
+        const entries = snapshot.docs.map(d => ({id:d.id, ...d.data()}));
+        activeSosCount = entries.filter(s => s.status === "active").length;
+        renderSOS(entries);
+        renderHomeStatus();
+      },
       err => toast(errorText(err), true));
   } else {
     unsubMembers = onSnapshot(doc(db, "families", fid, "members", currentUser.uid), snap => {
@@ -236,6 +246,7 @@ function renderSelection() {
   $("invite-box").classList.toggle("hidden", !currentInvite || currentInvite.familyId !== selected.id);
   $("leave-family").classList.toggle("hidden", selected.role === "owner");
   renderMembers();
+  renderHomeStatus();
 }
 function renderMembers() {
   $("count-members").textContent = String(members.length);
@@ -244,6 +255,7 @@ function renderMembers() {
   $("location-status").textContent = own?.sharingEnabled ? "লোকেশন শেয়ার হচ্ছে" : "লোকেশন বন্ধ";
   $("toggle-location").textContent = own?.sharingEnabled ? "শেয়ার বন্ধ করুন" : "লোকেশন শেয়ার করুন";
   $("toggle-location").classList.toggle("danger", !!own?.sharingEnabled);
+  renderHomeStatus();
   if (!selected) return;
   $("members-list").innerHTML = members.length
     ? members.map(m => '<div class="member line"><div class="flex"><span class="avatar">' +
@@ -283,10 +295,12 @@ function refreshLocationListeners() {
         if (snapshot.exists()) locationMap.set(m.uid, snapshot.data());
         else locationMap.delete(m.uid);
         renderLocations();
+        renderHomeStatus();
       },
       err => {
         locationMap.delete(m.uid);
         renderLocations();
+        renderHomeStatus();
         if (err.code !== "permission-denied") toast(errorText(err), true);
       });
     unsubLocations.push(listener);
@@ -295,7 +309,9 @@ function refreshLocationListeners() {
 // Refresh relative location age while the location tab is visible, even if
 // the device stops sending fixes. This never requests GPS or reads new data.
 setInterval(() => {
-  if (currentUser && selected && currentPanel === "location") renderLocations();
+  if (!currentUser || !selected) return;
+  if (currentPanel === "location") renderLocations();
+  if (currentPanel === "overview") renderHomeStatus();
 }, 30_000);
 function locationAgeLabel(stamp) {
   const millis = stamp?.toMillis?.();
@@ -309,6 +325,38 @@ function validSharedPosition(pos) {
   const lat = Number(pos?.lat), lng = Number(pos?.lng);
   return Number.isFinite(lat) && Number.isFinite(lng) &&
     lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+function renderHomeStatus() {
+  const status = $("home-location-status");
+  const locationDetail = $("home-location-detail");
+  const warning = $("home-warning-count");
+  const warningDetail = $("home-warning-detail");
+  if (!status || !locationDetail || !warning || !warningDetail) return;
+  status.classList.remove("attention");
+  warning.classList.remove("attention");
+  const shared = selected ? members.filter(m => m.sharingEnabled) : [];
+  const latest = shared.map(member => ({ member, point: locationMap.get(member.uid) }))
+    .filter(entry => validSharedPosition(entry.point))
+    .sort((a,b) => (b.point.updatedAt?.toMillis?.() || 0) - (a.point.updatedAt?.toMillis?.() || 0))[0];
+  if (latest) {
+    const age = locationAgeLabel(latest.point.updatedAt);
+    status.textContent = age.fresh ? "সাম্প্রতিক অবস্থান" : "পুরোনো অবস্থান";
+    status.classList.toggle("attention", !age.fresh);
+    locationDetail.textContent = (latest.member.displayName || "সদস্য") + " · " + age.text;
+  } else {
+    status.textContent = shared.length ? "অবস্থান অপেক্ষমাণ" : "লোকেশন বন্ধ";
+    locationDetail.textContent = shared.length ? "অনুমতি আছে, তবে এখনো নতুন অবস্থান আসেনি।"
+      : "কোনো সদস্যের লোকেশন শেয়ার করা হচ্ছে না।";
+  }
+  if (selected?.role === "owner") {
+    warning.textContent = activeSosCount === null ? "লোড হচ্ছে" : String(activeSosCount);
+    warningDetail.textContent = activeSosCount === null ? "জরুরি বার্তা যাচাই হচ্ছে।"
+      : activeSosCount ? "অমীমাংসিত SOS বার্তা আছে।" : "কোনো সক্রিয় SOS বার্তা নেই।";
+    warning.classList.toggle("attention", Number(activeSosCount) > 0);
+  } else {
+    warning.textContent = "—";
+    warningDetail.textContent = "SOS Inbox কেবল পরিবারের Admin দেখতে পারবেন।";
+  }
 }
 function osmEmbedUrl(pos) {
   const lat = Number(pos.lat), lon = Number(pos.lng);
@@ -459,7 +507,7 @@ onAuthStateChanged(auth, async user => {
   $("invite-auth-note").classList.toggle("hidden", !!user || !pendingInviteCode);
   $("invite-join-note").classList.toggle("hidden", !user || !pendingInviteCode);
   if (!user) return;
-  setPanel("overview");
+  setPanel(pendingInviteCode ? "members" : "overview");
   if (pendingInviteCode) {
     $("invite-input").value = pendingInviteCode;
     // Never auto-join: the person must knowingly confirm joining this family.
