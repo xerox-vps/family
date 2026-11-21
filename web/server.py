@@ -18,7 +18,7 @@ CSP = ("default-src 'self'; "
        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com "
        "https://*.firebaseapp.com https://*.google.com wss://*.googleapis.com; "
        "frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org; "
-       "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
+       "img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
 APK_FILE = "FamilyHub-0.5.0-beta.apk"
