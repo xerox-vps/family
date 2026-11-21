@@ -51,6 +51,21 @@ for (const view of expectedViews) {
   assert(html.includes('data-nav="' + view + '"'), "Missing " + view + " navigation");
 }
 assert(html.includes('id="home-members"'), "Home member cards missing");
+for (const id of ["home-location-status", "home-location-detail", "home-warning-count", "home-warning-detail"]) {
+  assert(html.includes('id="' + id + '"'), "Missing home status: " + id);
+}
+assert(html.includes('class="quick-grid"'), "Home shortcut group missing");
+assert(app.includes('function renderHomeStatus()'), "Home status renderer missing");
+assert(app.includes('setPanel(pendingInviteCode ? "members" : "overview")'),
+  "Pending invitation should open Family tab");
+const aside = html.match(/<aside>([\s\S]*?)<\/aside>/)?.[1] || "";
+assert.equal((aside.match(/class="nav(?: active)?"/g) || []).length, 3,
+  "There must be three primary navigation choices");
+for (const nav of ["overview","members","account"]) {
+  assert(aside.includes('data-nav="' + nav + '"'), "Missing primary navigation " + nav);
+}
+assert(!aside.includes('data-nav="location"') && !aside.includes('data-nav="safety"'),
+  "Location and safety should be Home shortcuts, not primary navigation");
 assert(html.includes('id="location-details"'), "Consent location panel missing");
 assert(html.includes("Family Hub BD: business-ready light UI"), "Approved green-white design missing");
 assert(html.includes('id="map-preview-frame"'), "Live family map preview missing");
