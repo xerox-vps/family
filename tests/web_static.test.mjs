@@ -38,5 +38,20 @@ assert.equal(assetlinks.length, 1);
 assert.equal(assetlinks[0].target.package_name,"com.familyhubs.app");
 assert(assetlinks[0].target.sha256_cert_fingerprints.length>=1);
 assert(html.includes("id=\"auth-form\""),"Login form missing");
+const expectedViews = ["overview", "members", "location", "safety", "account"];
+for (const view of expectedViews) {
+  assert(html.includes('id="' + view + '-panel"'), "Missing " + view + " view");
+  assert(html.includes('data-nav="' + view + '"'), "Missing " + view + " navigation");
+}
+assert(html.includes('id="home-members"'), "Home member cards missing");
+assert(html.includes('id="location-details"'), "Consent location panel missing");
+assert(html.includes("Family Hub BD: business-ready light UI"), "Approved green-white design missing");
+assert(adminHTML.includes("Family Hub business console visual system"),
+  "Admin green-white design missing");
+assert(app.includes('"overview", "members", "location", "safety", "account"'),
+  "Location tab is not connected to page routing");
+assert(app.includes('item?.setAttribute("aria-current"'),
+  "Active navigation accessibility state missing");
+
 console.log("PASS: HTML identifiers, JS references, QR library, App Links, Firebase consent UI.");
 console.log("Validated", ids.length, "HTML IDs and",domRefs.length,"UI references.");
