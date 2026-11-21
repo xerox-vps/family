@@ -274,7 +274,11 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
  *,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}
 }
 
-  </style>
+  
+/* QR invite is generated entirely inside the family owner's browser. */
+.invite-qr{display:inline-flex;align-items:center;justify-content:center;padding:12px;background:#fff;border-radius:12px;margin-top:16px;max-width:100%}
+.invite-qr img,.invite-qr canvas{display:block;max-width:100%;height:auto}
+</style>
 </head>
 <body>
   <header>
@@ -378,7 +382,7 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
               <div class="card">
                 <div class="section-head"><h2 id="selected-family-name">Family</h2><span id="role-badge" class="chip"></span></div>
                 <div class="line"><p class="small-txt">Family members must join using their own account.</p><button id="invite-create" class="btn small hidden">Create invite</button></div>
-                <div id="invite-box" class="hidden"><p class="help">Valid for 72 hours. Share privately with a family member.</p><div id="invite-value" class="invite-code"></div><div class="flex" style="margin-top:9px"><button id="copy-code" class="btn secondary small">Copy code</button><button id="copy-link" class="btn secondary small">Copy link</button><button id="revoke-code" class="btn danger small">Revoke</button></div></div>
+                <div id="invite-box" class="hidden"><p class="help">Valid for 72 hours. Share privately with a family member.</p><div id="invite-value" class="invite-code"></div><div id="invite-qr" class="invite-qr" aria-label="Private invite QR code"></div><div class="flex" style="margin-top:9px"><button id="copy-code" class="btn secondary small">Copy code</button><button id="copy-link" class="btn secondary small">Copy link</button><button id="revoke-code" class="btn danger small">Revoke</button></div></div>
                 <div class="rule"></div><div id="members-list" class="stack"></div>
               </div>
               <div class="card"><h2>How membership works</h2>
@@ -422,6 +426,7 @@ footer{padding:25px;text-align:center;color:#748575;font-size:11px;border-top:1p
   </div>
   <div id="toast" role="status" aria-live="polite" class="hidden"></div>
   <footer>© 2026 Family Hubs · A Xerox Hub project · Consent-first safety</footer>
+  <script src="/vendor/qrcode.min.js" defer></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

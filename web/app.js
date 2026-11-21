@@ -393,6 +393,20 @@ $("join-family").addEventListener("submit", e => {
     setPanel("members");
   });
 });
+function drawInviteQR() {
+  const container = $("invite-qr");
+  container.replaceChildren();
+  if (!currentInvite || typeof window.QRCode !== "function") return;
+  new window.QRCode(container, {
+    text: "https://app.xeroxhub.site/?invite=" + currentInvite.code,
+    width: 176,
+    height: 176,
+    colorDark: "#0c1510",
+    colorLight: "#ffffff",
+    correctLevel: window.QRCode.CorrectLevel.M
+  });
+}
+
 function inviteHex() {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -409,6 +423,7 @@ $("invite-create").addEventListener("click", () => busy(async () => {
   currentInvite = { code, familyId:selected.id };
   $("invite-value").textContent = code;
   $("invite-box").classList.remove("hidden");
+  drawInviteQR();
   toast("Private invite generated. It expires in 72 hours.");
 }));
 $("copy-code").addEventListener("click", () => busy(async () => {
@@ -426,6 +441,7 @@ $("revoke-code").addEventListener("click", () => busy(async () => {
   if (!currentInvite || !selected || selected.role !== "owner") return;
   await deleteDoc(doc(db, "invites", currentInvite.code));
   currentInvite = null;
+  $("invite-qr").replaceChildren();
   $("invite-box").classList.add("hidden");
   toast("Invite revoked.");
 }));
