@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="Family Hubs family safety and consent-based location sharing">
+  <title>Family Hubs • Family Safety Dashboard</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color-scheme:dark;color:#e9f0fa;background:#0b1220}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(1100px 700px at 0 0,#172b43,#0b1220 68%);line-height:1.48}
+    button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}a{color:#7cdbdd}
+    .hidden{display:none!important}.wrap{max-width:1270px;margin:auto;padding:22px}
+    header{height:64px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #263447;padding:0 clamp(18px,5vw,46px)}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.1px}.mark{display:grid;place-items:center;width:38px;height:38px;background:linear-gradient(140deg,#4ad6c6,#428cdb);border-radius:12px;color:#001b25;font-weight:900;font-size:20px}
+    .mini{font-size:12px;color:#8798ae}.header-right{display:flex;align-items:center;gap:12px}
+    .pill{border-radius:999px;padding:6px 11px;font-size:12px;background:#193c42;color:#9af5d4;border:1px solid #32645d}
+    .btn{background:#39c2bb;color:#05252c;border:1px solid #43d5cb;padding:11px 16px;border-radius:11px;font-weight:740}
+    .btn:hover{background:#6fddd5}.btn.secondary{background:#1e2e43;color:#d5e3f4;border-color:#344963}
+    .btn.secondary:hover{background:#2b415f}.btn.danger{background:#522735;color:#ffdcdd;border-color:#7d3c4a}
+    .btn.small{padding:7px 11px;font-size:12px;border-radius:8px}
+    .eyebrow{text-transform:uppercase;letter-spacing:.16em;color:#73d9d2;font-size:12px;font-weight:750}
+    h1{font-size:clamp(30px,4vw,44px);margin:8px 0 12px;line-height:1.1}h2{font-size:20px;margin:0 0 13px}h3{font-size:16px;margin:0 0 10px}
+    p{color:#acbed1}.muted{color:#9dafc1}.small-txt{font-size:13px}.help{font-size:13px;color:#8fa8bf}
+    .auth{display:grid;grid-template-columns:1.12fr .88fr;gap:35px;min-height:calc(100vh - 140px);align-items:center}
+    .hero{padding:20px 0 50px}.hero h1{max-width:560px;font-size:clamp(40px,6vw,72px)}.hero p{max-width:510px;font-size:17px}
+    .features{display:flex;flex-wrap:wrap;gap:10px;margin-top:35px}.features span{padding:8px 12px;border:1px solid #36576a;border-radius:999px;background:#172b3d;font-size:13px;color:#a5dae6}
+    .panel{border:1px solid #293a50;background:linear-gradient(150deg,#172337,#111c2e);border-radius:20px;padding:25px;box-shadow:0 20px 60px #03070e55}
+    form{display:flex;flex-direction:column;gap:13px}label{font-size:13px;color:#c5d4e5;font-weight:650}
+    input{width:100%;border:1px solid #3a4b63;border-radius:10px;background:#0d1726;color:#f0f7ff;padding:12px 14px;outline:0}
+    input:focus{border-color:#49c9c6;box-shadow:0 0 0 3px #49c9c61e}
+    input[type=checkbox]{width:auto;accent-color:#42d2c3}input[type=radio]{width:auto}
+    .tabs{display:flex;gap:8px;margin:15px 0 23px}
+    .tabs button{flex:1;padding:10px;border-radius:9px;border:1px solid #394c61;background:#172336;color:#a7bdd3}
+    .tabs button.active{background:#214849;color:#b7fff5;border-color:#4bc7bd}
+    .rule{height:1px;background:#314055;margin:15px 0}.link-button{border:0;background:none;color:#7dd6d1;font-size:13px;text-decoration:underline}
+    .app-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:24px;padding-top:23px}
+    aside{padding:21px;background:#101b2c;border:1px solid #283b51;border-radius:20px;height:fit-content;position:sticky;top:18px}
+    .navtitle{font-size:12px;text-transform:uppercase;color:#7491a8;letter-spacing:.12em;margin-bottom:13px}
+    .nav{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;color:#b9cade;padding:13px;border-radius:10px}
+    .nav.active{background:#204347;color:#93efe2}.nav:hover{background:#24354a}
+    .nav-note{margin-top:18px;border-top:1px solid #2d3a4b;padding-top:16px;font-size:12px;color:#9aabc0}
+    .titleline{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .card{background:#131e31;border:1px solid #2d4156;border-radius:17px;padding:20px;min-width:0}
+    .card .metric{font-size:34px;font-weight:800;margin-top:4px;letter-spacing:-.04em}.card .detail{font-size:13px;color:#9ab2c6}
+    .section{margin-top:22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+    .two{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+    .stack{display:flex;flex-direction:column;gap:12px}.flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .chip{border-radius:9px;padding:4px 9px;font-size:12px;background:#26384b;color:#c7d8ed}
+    .member{padding:13px 0;border-bottom:1px solid #2c3a4c}.member:last-child{border-bottom:0}
+    .avatar{width:36px;height:36px;border-radius:12px;background:#25434b;display:grid;place-items:center;color:#9fe7de;font-weight:900}
+    .family{padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #365068;border-radius:13px;background:#152539}
+    .family.active{border-color:#56c8c6;background:#193639}
+    .notice{background:#1b2a40;border-left:3px solid #57bfbd;padding:13px;border-radius:8px;font-size:13px;color:#bfdaeb}
+    .warn{border-left-color:#e7bd6c;background:#362d25;color:#e7d3ad}
+    #toast{position:fixed;z-index:40;right:20px;bottom:20px;background:#17403d;border:1px solid #56b7a5;color:#eafffa;
+      padding:14px 18px;border-radius:12px;max-width:min(420px,calc(100% - 40px));box-shadow:0 10px 40px #0009}
+    #toast.error{background:#4a2a32;border-color:#b36770;color:#ffe6e6}
+    .invite-code{font-family:ui-monospace,monospace;overflow-wrap:anywhere;color:#6ee4d2;background:#0a1d28;border:1px dashed #427b78;padding:13px;border-radius:11px;line-height:1.8}
+    .empty{padding:23px;text-align:center;border:1px dashed #38526b;border-radius:14px;color:#a8b9cc}
+    #loading{height:3px;background:linear-gradient(90deg,transparent,#46d5cb,transparent);background-size:180% 100%;animation:move 1.5s infinite}
+    @keyframes move{from{background-position:140% 0}to{background-position:-80% 0}}
+    footer{text-align:center;color:#7890a9;padding:30px 14px;font-size:12px}
+    @media(max-width:950px){.auth{grid-template-columns:1fr;gap:0}.hero{padding-bottom:10px}.app-layout{grid-template-columns:1fr}aside{position:static;display:flex;gap:10px;flex-wrap:wrap;padding:11px}.navtitle,.nav-note{display:none}.nav{width:auto;padding:9px 12px}.grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:630px){header{padding:0 15px}.wrap{padding:14px}.panel{padding:21px}.grid,.two{grid-template-columns:1fr}.hero h1{font-size:40px}.card{padding:17px}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark">F</span><span>Family Hubs<div class="mini">by Xerox Hub</div></span></div>
+    <div class="header-right"><span class="pill">BETA · Consent-first</span><button id="logout" class="btn secondary small hidden">Sign out</button></div>
+  </header>
+  <div id="loading" class="hidden"></div>
+  <div class="wrap">
+    <section id="auth" class="auth">
+      <div class="hero">
+        <div class="eyebrow">Safety without surveillance</div>
+        <h1>Keep your family connected, on their terms.</h1>
+        <p>Create a family, invite members and share locations only when everyone chooses to. Privacy is part of the product, not a checkbox buried in settings.</p>
+        <div class="features"><span>✓ Private family groups</span><span>✓ Invite links</span><span>✓ Voluntary location</span><span>✓ SOS notices</span></div>
+      </div>
+      <div class="panel">
+        <div class="eyebrow">Get started</div><h2 id="auth-title">Welcome back</h2>
+        <div class="tabs"><button id="tab-login" class="active">Sign in</button><button id="tab-register">Create account</button></div>
+        <form id="auth-form">
+          <div><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></div>
+          <div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters"></div>
+          <button class="btn" type="submit" id="auth-submit">Sign in</button>
+        </form>
+        <div class="line"><button id="forgot" class="link-button">Forgot password?</button><span class="mini">Firebase Authentication</span></div>
+        <div class="rule"></div><button id="google" class="btn secondary" style="width:100%">Continue with Google</button>
+        <p class="help">Google web sign-in also requires this domain to be allowed in Firebase Authentication settings.</p>
+      </div>
+    </section>
+    <section id="app" class="app-layout hidden">
+      <aside>
+        <div class="navtitle">Workspace</div>
+        <button class="nav active" data-nav="overview">◇ Overview <span>›</span></button>
+        <button class="nav" data-nav="members">♙ Members <span>›</span></button>
+        <button class="nav" data-nav="safety">♡ Safety <span>›</span></button>
+        <button class="nav" data-nav="account">◉ Account <span>›</span></button>
+        <div class="nav-note">Family Hubs Web Beta. No silent tracking, remote device locking or screen capture.</div>
+      </aside>
+      <main>
+        <div class="titleline"><div><div class="eyebrow">Family control center</div><h1 id="hello">Dashboard</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">Encrypted HTTPS</span></div>
+        <div id="rules-warning" class="notice warn hidden" role="alert">Firestore permissions are still restricted. The new family rules must be published in Firebase before family features can save data.</div>
+        <div id="overview-panel">
+          <div class="grid">
+            <div class="card"><span class="muted">My families</span><div id="count-families" class="metric">0</div><div class="detail">Groups you're part of</div></div>
+            <div class="card"><span class="muted">Selected members</span><div id="count-members" class="metric">0</div><div class="detail">Signed-in people only</div></div>
+            <div class="card"><span class="muted">Location sharing</span><div id="share-state" class="metric">Off</div><div class="detail">Opt-in from this device</div></div>
+          </div>
+          <div class="section two">
+            <div class="card">
+              <div class="section-head"><h2>My families</h2><span class="mini">Choose one</span></div>
+              <div id="family-list" class="stack"><div class="empty">No families yet. Create or join one below.</div></div>
+            </div>
+            <div class="card">
+              <h2>Create a family</h2><p class="small-txt">Start your own private group.</p>
+              <form id="create-family"><label for="family-name">Family name</label><input id="family-name" maxlength="80" required placeholder="Our family"><button class="btn" type="submit">Create family</button></form>
+              <div class="rule"></div>
+              <h3>Join with an invite</h3><form id="join-family"><label for="invite-input">32-character invite code</label><input id="invite-input" required minlength="32" maxlength="32" placeholder="Paste invite code"><button class="btn secondary" type="submit">Join family</button></form>
+            </div>
+          </div>
+        </div>
+        <div id="members-panel" class="hidden">
+          <div id="no-family-members" class="empty">Select a family first.</div>
+          <div id="family-details" class="hidden">
+            <div class="section two">
+              <div class="card">
+                <div class="section-head"><h2 id="selected-family-name">Family</h2><span id="role-badge" class="chip"></span></div>
+                <div class="line"><p class="small-txt">Family members must join using their own account.</p><button id="invite-create" class="btn small hidden">Create invite</button></div>
+                <div id="invite-box" class="hidden"><p class="help">Valid for 72 hours. Share privately with a family member.</p><div id="invite-value" class="invite-code"></div><div class="flex" style="margin-top:9px"><button id="copy-code" class="btn secondary small">Copy code</button><button id="copy-link" class="btn secondary small">Copy link</button><button id="revoke-code" class="btn danger small">Revoke</button></div></div>
+                <div class="rule"></div><div id="members-list" class="stack"></div>
+              </div>
+              <div class="card"><h2>How membership works</h2>
+                <div class="stack"><div class="notice">1. Family Owner generates a random invite code.</div>
+                <div class="notice">2. Member signs in and enters the code.</div>
+                <div class="notice">3. Location access stays off until member explicitly enables it.</div></div>
+                <p class="help">Adults can leave their family. There is no hidden enrollment or remote uninstall lock.</p>
+                <button id="leave-family" class="btn danger small hidden">Leave this family</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="safety-panel" class="hidden">
+          <div id="no-family-safety" class="empty">Select a family first.</div>
+          <div id="safety-details" class="two hidden">
+            <div class="stack">
+              <div class="card">
+                <h2>My location</h2><p class="small-txt">Sharing works while this page remains active and your browser grants access. This is not an Android background tracker.</p>
+                <div class="line"><span id="location-status" class="chip">Not sharing</span><button id="toggle-location" class="btn">Start sharing</button></div>
+                <p id="my-location" class="help">No location stored on this device yet.</p>
+              </div>
+              <div class="card">
+                <h2>Emergency SOS</h2><p class="small-txt">Send a notice to your Family Owner. This does not contact emergency services.</p>
+                <form id="sos-form"><label for="sos-message">Message</label><input id="sos-message" maxlength="400" placeholder="I need help"><button class="btn danger" type="submit">Send SOS to owner</button></form>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Family safety updates</h2><p class="help">Only members who opt in can be located.</p>
+              <div id="shared-locations" class="stack"><div class="empty">No shared locations</div></div>
+              <div class="rule"></div><h3>SOS inbox</h3><div id="sos-list" class="stack"></div>
+            </div>
+          </div>
+        </div>
+        <div id="account-panel" class="hidden">
+          <div class="card"><h2>My account</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
+            <div class="notice">Passwords and identity are managed by Firebase Authentication. Family data is subject to Firestore access rules. Sign out from any shared device.</div></div>
+          <div class="card section"><h2>Planned features</h2><p>Android GPS background sharing, geofencing notifications, DNS filtering, subscription billing, managed child devices and consent-based screen sharing are not in this Web Beta.</p></div>
+        </div>
+      </main>
+    </section>
+  </div>
+  <div id="toast" role="status" aria-live="polite" class="hidden"></div>
+  <footer>© 2026 Family Hubs · Preview release · Consent-first family management</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
