@@ -1,6 +1,6 @@
 # Family Hubs • Private Family Management
 
-**Status:** Web Beta deployed and Android debug APK builds successfully. Production launch is **not complete**.
+**Status (2026-11-21):** Family Hub Bangladesh green-and-white Web Beta is deployed; Android `0.3.0-beta` source is in GitHub Actions CI. **Not production-ready** until latest APK build and real-device end-to-end checks pass.
 
 - **Website:** https://xeroxhub.site
 - **Family Web App:** https://app.xeroxhub.site
@@ -9,6 +9,17 @@
 - **Firebase project:** `familyhubst`
 - **Android applicationId:** `com.familyhubs.app`
 - **Repository:** https://github.com/xerox-vps/family
+
+## Bangladesh design refresh (2026-11-21)
+
+The presentation follows the approved eight-screen green/white reference: **Login, Home, Family Members, Member Detail, Location, App Usage, Safety, Family & Administration**. Both the Family Web app and the restricted operator Web console use the same visual identity.
+
+- **Web**: 5 tabs (Home, Family, Location, Safety, More), responsive light panels, Bangla-first copy, real Firebase family lists, location-consent controls, QR invitations, device status and SOS. The UI does not invent live location or connected status.
+- **Android**: 5 tabs, Bengali login, member details, once-only location sharing, device/battery consent, SOS, **local-only** 24-hour app usage via explicit Android Usage Access and a link to Android's Private DNS settings.
+- **Not implemented**: background live GPS, location history, geofencing alerts, remote app-usage monitoring, remote screen viewing, uninstall restrictions, paid plans and reliable push SOS notifications. Settings links and labelled planned features are not working protection services.
+- **Operations**: static site hosted on the VPS behind Cloudflare Tunnel. The platform admin dashboard remains restricted by trusted Firebase `platformAdmin` custom claims; no public browser admin writes.
+
+**Firebase status:** On 2026-11-21, the project owner shared Cloud Shell output showing Firestore Rules **Deploy complete** for `familyhubst`, and Firebase Console showed Email/Password, Phone, Google and Apple providers enabled. This does **not** establish that Android Google sign-in, SMS, family joining or SOS are operational on two phones.
 
 ## Implemented code
 
@@ -28,9 +39,13 @@
 | Emergency SOS to family owner | Implemented | Implemented |
 | Firestore rules tests | Emulator tests | Shared backend rules |
 | Domain + HTTPS | Cloudflare Tunnel | Android App Links JSON |
-| Platform admin console | Role-gated login and read-only metrics UI only | Not applicable |\n| Paid billing, managed child devices, private DNS, screen sharing | Not yet implemented | Not yet implemented |
+| Platform admin console | Role-gated login and read-only metrics UI only | Not applicable |
+| Local app usage | Not available on web | On-device-only 24-hour report after user grants Usage Access |
+| Private DNS settings | Not a DNS filtering service | Opens Android DNS settings only; user configures it |
+| Background GPS, geo-history, geofencing and screen share | Not implemented | Not implemented |
+| Paid billing and managed child devices | Not implemented | Not implemented |
 
-**Significant blockers:** Firestore production rules are not deployed, Google login needs production Firebase auth configuration. No real two-device/phone end-to-end test has been completed. The project is not suitable for production family safety operations yet.
+**Significant blockers:** Current GitHub CI and real-phone tests must succeed, Google OAuth needs Android signing fingerprints and approved production domains, and two-device family flows have not been verified. Firestore rules were reported deployed by Cloud Shell, but production access still needs verification. Do not rely on this Beta for emergency operations.
 
 ## Architecture
 
@@ -65,7 +80,7 @@ App Links `https://app.xeroxhub.site/?invite=<code>` use `web/.well-known/assetl
 
 ## Production Firebase steps
 
-**Critical:** Passing local Firestore tests does not publish security rules to the Firebase backend.
+**Critical:** Emulator tests alone do not publish rules. The owner showed a successful `firebase deploy --only firestore:rules --project familyhubst` from Cloud Shell on 2026-11-21; independently verify deployed rules and access on both family accounts before wider use.
 
 The repo contains `.github/workflows/firebase-deploy.yml`, a **manual** workflow for publishing Firestore rules. It requires a GitHub Actions environment `firebase-production` and a secret named `FIREBASE_SERVICE_ACCOUNT` holding a least-privilege Google service account JSON with the permissions to deploy Firebase security rules. Never store this secret in code, tickets or APKs. Alternatively deploy from an already-authenticated Firebase CLI session. Avoid the admin SDK/service account in any browser/Android binary.
 
@@ -88,7 +103,7 @@ CI uses the `Firestore security rules tests` GitHub workflow to run these assert
 ## Production backlog
 
 - Secure verified Firebase signup/login on **two real devices**.
-- Deploy and verify production Firestore rules and Google OAuth configuration.
+- Independently verify recently deployed production Firestore rules and configure Google OAuth domains and Android SHA fingerprints.
 - Provision the legitimate service owner with a Firebase `platformAdmin=true` custom claim using a trusted Firebase Admin SDK backend; never allow browser clients to assign claims. Publish aggregate admin metrics from trusted infrastructure only. The operator page already denies unprivileged access.
 - Add member approval, family settings, invite expiration/revocation maintenance and audit logs.
 - Add privacy-first location history/geofencing with retention controls and transparent opt-in.
@@ -101,6 +116,6 @@ CI uses the `Firestore security rules tests` GitHub workflow to run these assert
 
 No hidden tracking, password collection, silent screen capture or forced uninstall/permission lock. Android permissions and system controls remain under the phone owner's control. Family member location is user-initiated and revocable.
 
-**Device status privacy:** No automatic or background battery collection. Android members explicitly publish a status snapshot and can revoke/delete it. Family owners can read it only while the member has enabled device-status sharing.
+**Device status privacy:** No automatic or background battery collection. Android members explicitly publish a status snapshot and can revoke/delete it. Family owners can read it only while the member has enabled device-status sharing. Android app usage is **local-only**, opt-in via Android Usage Access and never uploads usage to Firestore.
 
 QR encoder for the web UI is based on `davidshimjs/qrcodejs` under the MIT license (bundled in `web/vendor/LICENSE-qrcodejs.txt`). Android QR support uses `com.google.zxing:core`.
