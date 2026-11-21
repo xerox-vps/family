@@ -53,7 +53,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
     function validMember(data, uid) {
-      return data.keys().hasOnly(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken','deviceSharingEnabled'])
+      return data.keys().hasOnly(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken','deviceSharingEnabled','relationship'])
         && data.keys().hasAll(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken'])
         && data.uid == uid
         && data.role in ['owner','member']
@@ -61,6 +61,8 @@ service cloud.firestore {
         && data.joinedAt is timestamp
         && data.sharingEnabled is bool
         && (!data.keys().hasAny(['deviceSharingEnabled']) || data.deviceSharingEnabled is bool)
+        && (!data.keys().hasAny(['relationship']) ||
+            (data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40))
         && data.inviteToken is string;
     }
     function validDevice(data, uid) {
@@ -138,7 +140,7 @@ service cloud.firestore {
         allow update: if self(uid) &&
           validMember(request.resource.data, uid) &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['displayName','sharingEnabled','deviceSharingEnabled']);
+            .hasOnly(['displayName','sharingEnabled','deviceSharingEnabled','relationship']);
         allow delete: if self(uid) && resource.data.role == 'member';
       }
 
