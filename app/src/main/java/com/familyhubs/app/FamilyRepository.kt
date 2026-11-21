@@ -21,7 +21,8 @@ data class FamilyMember(
     val name: String,
     val role: String,
     val sharingEnabled: Boolean,
-    val deviceSharingEnabled: Boolean
+    val deviceSharingEnabled: Boolean,
+    val relationship: String
 )
 data class FamilyDeviceStatus(
     val uid: String,
@@ -78,14 +79,16 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
             "displayName" to displayName(user),
             "joinedAt" to FieldValue.serverTimestamp(),
             "sharingEnabled" to false,
-            "inviteToken" to ""
+            "inviteToken" to "",
+            "relationship" to "Owner"
         ))
         batch.set(db.collection("users").document(user.uid).collection("families").document(family.id),
             mapOf("id" to family.id, "role" to "owner", "addedAt" to FieldValue.serverTimestamp()))
         report(batch.commit(), done)
     }
 
-    fun joinFamily(user: FirebaseUser, input: String, done: (Result<Unit>) -> Unit) {
+    fun joinFamily(user: FirebaseUser, input: String, relationship: String,
+                   done: (Result<Unit>) -> Unit) {
         val code = input.trim().lowercase()
         if (!Regex("^[0-9a-f]{32}$").matches(code)) {
             done(Result.failure(IllegalArgumentException("Enter the 32-character invite code")))
@@ -125,7 +128,8 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
                     "displayName" to displayName(user),
                     "joinedAt" to FieldValue.serverTimestamp(),
                     "sharingEnabled" to false,
-                    "inviteToken" to code
+                    "inviteToken" to code,
+                    "relationship" to relationship.trim().ifBlank { "Family member" }.take(40)
                 ))
                 batch.set(db.collection("users").document(user.uid)
                     .collection("families").document(id), mapOf(
@@ -174,7 +178,8 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
         name = doc.getString("displayName") ?: "Member",
         role = doc.getString("role") ?: "member",
         sharingEnabled = doc.getBoolean("sharingEnabled") ?: false,
-        deviceSharingEnabled = doc.getBoolean("deviceSharingEnabled") ?: false
+        deviceSharingEnabled = doc.getBoolean("deviceSharingEnabled") ?: false,
+        relationship = doc.getString("relationship") ?: "Family member"
     )
 
     fun watchMembers(
