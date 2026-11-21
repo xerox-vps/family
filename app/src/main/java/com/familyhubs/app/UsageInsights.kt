@@ -127,6 +127,33 @@ object UsageInsights {
         )
     }
 
+    /**
+     * Show a clearly labelled test notification, without pretending the member
+     * exceeded a real daily screen-time limit. Nothing is uploaded to Firebase.
+     */
+    fun sendTestWarning(context: Context): Boolean {
+        if (!warningsEnabled(context) || !hasAccess(context)) return false
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED) return false
+        createNotificationChannel(context)
+        val open = PendingIntent.getActivity(
+            context, 613, Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(context, NOTIFICATION_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Family Hub · সতর্কতা পরীক্ষা")
+            .setContentText("এটি একটি টেস্ট নোটিফিকেশন; ব্যবহারসীমা অতিক্রম করেননি।")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .notify(6699, notification)
+        return true
+    }
+
     fun notifyIfOverLimit(context: Context) {
         if (!warningsEnabled(context) || !hasAccess(context)) return
         if (Build.VERSION.SDK_INT >= 33 &&
