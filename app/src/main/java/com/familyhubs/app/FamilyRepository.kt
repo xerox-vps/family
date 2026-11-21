@@ -84,9 +84,13 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
             return
         }
         db.collection("invites").document(code).get().addOnCompleteListener { task ->
-            val invite = task.result
-            if (!task.isSuccessful || invite == null || !invite.exists()) {
+            if (!task.isSuccessful) {
                 done(Result.failure(task.exception ?: IllegalArgumentException("Invite unavailable")))
+                return@addOnCompleteListener
+            }
+            val invite = task.result
+            if (invite == null || !invite.exists()) {
+                done(Result.failure(IllegalArgumentException("Invite unavailable")))
                 return@addOnCompleteListener
             }
             val id = invite.getString("familyId")
@@ -141,8 +145,8 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
                 for (index in indexes) {
                     db.collection("families").document(index.id).get()
                         .addOnCompleteListener { familyTask ->
-                            val data = familyTask.result
-                            if (familyTask.isSuccessful && data != null && data.exists()) {
+                            val data = if (familyTask.isSuccessful) familyTask.result else null
+                            if (data != null && data.exists()) {
                                 collected.add(FamilyInfo(
                                     id = index.id,
                                     name = data.getString("name") ?: "Family",
