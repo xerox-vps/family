@@ -299,6 +299,16 @@ class MainActivity : ComponentActivity() {
                     }, fail = { /* denied unless the member opts in */ })
                     deviceListeners.add(sub)
                 }
+            } else {
+                // A member may preview only their own consented location.
+                list.firstOrNull { it.uid == user.uid && it.sharingEnabled }?.let {
+                    val sub = familyRepo.watchLocation(family.id, user.uid, update = { loc ->
+                        if (selected?.id != family.id) return@watchLocation
+                        locationMap = if (loc == null) locationMap - user.uid
+                        else locationMap + (user.uid to loc)
+                    }, fail = { /* Firestore enforces member-only reads */ })
+                    locationListeners.add(sub)
+                }
             }
         }, fail = { info = it.localizedMessage ?: "Can't load members" })
         if (family.role == "owner") {
@@ -1148,7 +1158,37 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        } else EmptyMessage("নিজের সম্মতি ছাড়া পরিবারের কেউ আপনার লোকেশন দেখতে পারবেন না।")
+        } else {
+            val ownPoint = if (mine?.sharingEnabled == true) locationMap[user.uid] else null
+            if (ownPoint == null) {
+                EmptyMessage("আপনি চাইলে Location Share করতে পারেন। তখন নিজের Map Preview-ও দেখতে পারবেন।")
+            } else {
+                var showOwnMap by remember(family.id) { mutableStateOf(false) }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("আমার শেয়ার করা লোকেশন", color = Ink,
+                            fontWeight = FontWeight.Bold)
+                        Text(
+                            if (ownPoint.updatedAt != null &&
+                                System.currentTimeMillis() - ownPoint.updatedAt.time <= 120_000L
+                            ) "সাম্প্রতিক লোকেশন" else "পুরোনো লোকেশন",
+                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedButton(onClick = { showOwnMap = !showOwnMap }) {
+                            Text(if (showOwnMap) "Map বন্ধ" else "নিজের Map Preview")
+                        }
+                        if (showOwnMap) {
+                            Text("Preview চালু করলে OpenStreetMap স্থানাঙ্ক পাবে।",
+                                color = TextMuted,
+                                style = MaterialTheme.typography.bodySmall)
+                            ConsentMapPreview(ownPoint)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Composable
