@@ -75,6 +75,11 @@ let unsubLocations = [];
 let unsubDevices = [];
 let mode = "login";
 let currentPanel = "overview";
+// A private invite does not grant access on its own. Preserve the code until the
+// invited member signs in and explicitly accepts the membership.
+const rawInviteCode = new URLSearchParams(window.location.search)
+  .get("invite")?.trim().toLowerCase() || "";
+const pendingInviteCode = /^[a-f0-9]{32}$/.test(rawInviteCode) ? rawInviteCode : "";
 
 function stopListeners() {
   unsubIndex?.(); unsubMembers?.(); unsubSos?.();
@@ -355,17 +360,24 @@ onAuthStateChanged(auth, async user => {
   stopListeners();
   currentUser = user;
   displayAuthUser(user);
+  $("invite-auth-note").classList.toggle("hidden", !!user || !pendingInviteCode);
+  $("invite-join-note").classList.toggle("hidden", !user || !pendingInviteCode);
   if (!user) return;
   setPanel("overview");
+  if (pendingInviteCode) {
+    $("invite-input").value = pendingInviteCode;
+    // Never auto-join: the person must knowingly confirm joining this family.
+    requestAnimationFrame(() => $("join-family-card").scrollIntoView({
+      behavior: "smooth", block: "start"
+    }));
+  }
   await busy(async () => {
     await ensureProfile(user);
     await loadFamilyIndex(user);
-    const params = new URLSearchParams(window.location.search);
-    if (/^[a-f0-9]{32}$/.test(params.get("invite") || "")) {
-      $("invite-input").value = params.get("invite");
-      toast("Invite link detected. Press Join family when ready.");
-    }
   });
+  if (pendingInviteCode) {
+    toast("ইনভাইট পাওয়া গেছে। সম্পর্ক লিখে 'পরিবারে যুক্ত হন' চাপুন।");
+  }
 });
 
 function setMode(next) {
@@ -458,7 +470,8 @@ $("join-family").addEventListener("submit", e => {
     $("relationship-input").value = "";
     sessionStorage.setItem("family-hubs-selected", fid);
     window.history.replaceState(null, "", window.location.pathname);
-    toast("You joined the family. Location sharing is OFF.");
+    $("invite-join-note").classList.add("hidden");
+    toast("পরিবারে যুক্ত হয়েছেন। লোকেশন শেয়ারিং বন্ধ আছে।");
     setPanel("members");
   });
 });
