@@ -77,6 +77,10 @@ try {
   await okay("signed-in invited member joins atomically", join.commit());
   await denied("member cannot see other members' private invite field",
     member.doc("families/"+family+"/members/owner").get());
+  await okay("member can set their own relationship label",
+    member.doc("families/"+family+"/members/member").update({relationship:"Sibling"}));
+  await denied("owner cannot rewrite another member's relationship",
+    owner.doc("families/"+family+"/members/member").update({relationship:"Other"}));
 
   const point = {uid:"member",lat:23.78,lng:90.42,accuracy:19,updatedAt:ts()};
   await denied("location denied before consent",
