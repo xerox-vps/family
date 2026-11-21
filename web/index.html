@@ -628,6 +628,45 @@ footer{border-color:#e4eee8;color:#6d8c7c}
  #members-panel>.section.two>#join-family-card{order:-1}
 }
 @media(prefers-reduced-motion:reduce){.quick-action{transition:none}}
+
+/* Device Board v1: actual per-member snapshots; screen area is clearly a schematic. */
+.device-board-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.device-board-card{background:#fff;border:1px solid #d7e9dd;border-radius:20px;padding:17px;box-shadow:0 5px 18px #0c5d3210;min-width:0}
+.device-board-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.device-board-avatar{display:grid;place-items:center;width:40px;height:40px;flex:none;background:#e1f4e8;color:#006b47;font-weight:800;border-radius:13px}
+.device-board-identity{display:flex;flex-direction:column;min-width:0;flex:1}
+.device-board-identity strong{color:#164c35;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.device-board-identity small{color:#6a8977;font-size:11px}
+.device-board-connection{font-size:10px;color:#a36331;background:#fff4e9;border:1px solid #f0d9be;border-radius:99px;padding:4px 7px;font-weight:760}
+.device-board-connection.is-recent{color:#08663d;background:#e8f8ed;border-color:#b4dfc0}
+.device-board-main{display:flex;gap:18px;align-items:center}
+.device-phone{width:134px;min-width:134px;height:245px;border:6px solid #24352d;border-radius:24px;background:#182c23;position:relative;box-shadow:inset 0 0 0 2px #516a59,0 10px 18px #183a2222;padding:7px 5px 12px}
+.device-phone-notch{position:absolute;top:0;left:50%;transform:translateX(-50%);height:11px;width:42px;border-radius:0 0 9px 9px;background:#24352d;z-index:1}
+.device-phone-screen{height:100%;background:linear-gradient(165deg,#edf9f0,#d4f1e0);border-radius:15px;display:flex;flex-direction:column;align-items:center;padding:14px 7px 8px;gap:7px;text-align:center;color:#16432f;overflow:hidden}
+.device-phone-status{align-self:stretch;display:flex;justify-content:space-between;font-size:7px;font-weight:800;color:#3b7651}
+.device-phone-icon{width:34px;height:34px;display:grid;place-items:center;background:#b8e6c9;border-radius:12px;font-size:24px;margin-top:7px;color:#006f48}
+.device-phone-screen>strong{font-size:10px;line-height:1.2}
+.screen-private{display:inline-block;font-size:8px;line-height:1.3;color:#697d6f}
+.screen-preview-divider{height:1px;width:95%;background:#aacfb5;margin:2px 0}
+.phone-line{text-align:left;align-self:stretch;font-size:8px;line-height:1.2;display:block;max-height:22px;overflow:hidden}
+.device-phone-home{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:28px;height:3px;background:#7c9584;border-radius:5px}
+.device-board-info{flex:1;min-width:0}
+.device-board-model{font-size:13px;color:#0f5436;font-weight:820;margin-bottom:10px;overflow-wrap:anywhere}
+.device-board-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.device-board-facts>div{background:#f0f8f2;border:1px solid #dcebe0;padding:9px;border-radius:10px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.device-board-facts span{font-size:10px;color:#648373}
+.device-board-facts strong{font-size:12px;color:#145439;line-height:1.25;overflow-wrap:anywhere}
+.device-board-age{margin:10px 0 8px!important;font-size:10px;line-height:1.45;color:#567a65}
+.board-warning{font-size:10px;color:#8c7461;line-height:1.4;margin-top:9px}
+.device-board-info .btn{font-size:11px;padding:7px 10px;min-height:34px}
+.feature-roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.feature-roadmap>div{border:1px solid #d9e9df;background:#f8fbf8;border-radius:10px;padding:10px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12px;color:#1d4c35}
+.feature-roadmap .state{font-size:10px;white-space:nowrap;color:#9b642b;font-weight:700}
+.feature-roadmap .state.done{color:#00754b}
+@media(max-width:1150px){.device-board-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.device-board-card{padding:13px}.device-board-main{gap:12px}.device-phone{width:119px;min-width:119px;height:229px}.device-board-facts{gap:5px}.device-board-facts>div{padding:7px}.device-board-facts strong{font-size:11px}.feature-roadmap{grid-template-columns:1fr}}
+@media(max-width:360px){.device-phone{width:100px;min-width:100px;height:220px}.device-board-main{gap:9px}.device-board-facts{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -730,6 +769,12 @@ footer{border-color:#e4eee8;color:#6d8c7c}
             <div class="section-head"><h2>পরিবারের সদস্য</h2><button type="button" class="btn secondary small" data-nav="members">সব দেখুন</button></div>
             <div id="home-members" class="home-members"><div class="empty">পরিবার যুক্ত হলে সদস্য দেখা যাবে।</div></div>
           </div>
+
+          <section class="section" aria-label="Family Device Board">
+            <div class="section-head"><h2>Device Board</h2><span id="device-board-count" class="help">0 টি সদস্যের ফোন</span></div>
+            <p class="help">প্রতিটি সদস্যের ফোনের আলাদা বক্স। ব্যাটারি, মডেল ও লোকেশন শুধু সদস্যের সম্মতি ও সর্বশেষ আপডেট অনুযায়ী দেখাবে। স্ক্রিনের নকশা বাস্তব ভিডিও নয়।</p>
+            <div id="device-board-home" class="device-board-grid"><div class="empty">ডিভাইস স্ট্যাটাস লোড হচ্ছে।</div></div>
+          </section>
           <div class="section today-grid" aria-label="আজকের গুরুত্বপূর্ণ অবস্থা">
             <article class="card today-card"><span class="today-label">⌖ লোকেশনের অবস্থা</span><strong id="home-location-status" class="today-value">অবস্থান নেই</strong><p id="home-location-detail" class="help">শেয়ার করা লোকেশন পাওয়া গেলে এখানে দেখাবে।</p><button type="button" class="btn secondary small" data-nav="location">লোকেশন দেখুন</button></article>
             <article class="card today-card"><span class="today-label">✚ জরুরি সতর্কতা</span><strong id="home-warning-count" class="today-value">—</strong><p id="home-warning-detail" class="help">শুধু পরিবারের Admin SOS Inbox দেখতে পারবেন।</p><button type="button" class="btn secondary small" data-nav="safety">SOS ও সুরক্ষা</button></article>
@@ -761,6 +806,11 @@ footer{border-color:#e4eee8;color:#6d8c7c}
               <h3>ইনভাইট দিয়ে যুক্ত হন</h3><form id="join-family"><label for="invite-input">৩২ অক্ষরের ইনভাইট কোড</label><input id="invite-input" required minlength="32" maxlength="32" placeholder="Paste invite code"><label for="relationship-input">সম্পর্ক (বাবা, মা, সন্তান, ভাই-বোন)</label><input id="relationship-input" maxlength="40" placeholder="পরিবারের সদস্য"><button class="btn secondary" type="submit">পরিবারে যুক্ত হন</button></form>
             </div>
           </div>
+
+          <section class="section">
+            <div class="section-head"><h2>সদস্যদের Device Board</h2><span class="help">ডিভাইস অনুযায়ী বাস্তব স্ট্যাটাস</span></div>
+            <div id="device-board-family" class="device-board-grid"><div class="empty">ডিভাইস লোড হচ্ছে।</div></div>
+          </section>
           <div id="no-family-members" class="empty">আগে একটি পরিবার নির্বাচন করুন।</div>
           <div id="family-details" class="hidden">
             <div class="section two">
@@ -849,6 +899,27 @@ footer{border-color:#e4eee8;color:#6d8c7c}
           </div>
           <div class="card section"><h2>আমার অ্যাকাউন্ট</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
             <div class="notice">Passwords and identity are managed by Firebase Authentication. Family data is subject to Firestore access rules. Sign out from any shared device.</div></div>
+
+          <div class="card section" id="feature-roadmap">
+            <h2>Full Project Feature List</h2>
+            <p class="small-txt">যেটুকু বাস্তবে তৈরি হয়েছে শুধু সেটুকুই চালু দেখানো হচ্ছে। Screen Preview ফোনের স্ট্যাটাস লেআউট; লাইভ স্ক্রিন ভিডিও নয়।</p>
+            <div class="feature-roadmap">
+              <div><span>Family Login + Invite / QR</span><span class="state done">চালু</span></div>
+              <div><span>Device Board + Phone Layout</span><span class="state done">চালু</span></div>
+              <div><span>Live GPS (অনুমতিতে)</span><span class="state done">Android-এ আছে</span></div>
+              <div><span>Location Map Preview</span><span class="state done">চালু</span></div>
+              <div><span>Battery + Device Snapshot</span><span class="state done">একবারের আপডেট</span></div>
+              <div><span>SOS Inbox</span><span class="state done">চালু</span></div>
+              <div><span>App Usage (নিজের ফোনে)</span><span class="state done">Android-এ আছে</span></div>
+              <div><span>Usage Limit Warning</span><span class="state done">Android-এ আছে</span></div>
+              <div><span>TikTok / Reels / Shorts Count</span><span class="state">Manual only</span></div>
+              <div><span>Real Screen Sharing</span><span class="state">এখনো নেই</span></div>
+              <div><span>Location History + Geofence</span><span class="state">এখনো নেই</span></div>
+              <div><span>Private DNS Filtering</span><span class="state">এখনো নেই</span></div>
+              <div><span>Automatic Device Heartbeat</span><span class="state">এখনো নেই</span></div>
+              <div><span>Managed Device Policies</span><span class="state">এখনো নেই</span></div>
+            </div>
+          </div>
           <div class="card section"><h2>Android Beta ডাউনলোড</h2><p>Family Hub 0.4.3 Beta ইনস্টল করুন। এই APK Play Store release নয়।</p><a class="btn" href="/downloads/FamilyHub-0.4.3-beta.apk" download="FamilyHub-0.4.3-beta.apk">APK ডাউনলোড করুন ↓</a></div>
           <div class="card section"><h2>পরবর্তী ফিচার</h2><p>Android 0.4 Beta-তে সম্মতিভিত্তিক Live Location, নিজের App Usage ও দৈনিক Usage Warning আছে। Automatic Reels/Shorts count, geofencing, DNS filtering, remote screen sharing এবং managed devices এখনো প্রস্তুত নয়।</p></div>
         </div>
