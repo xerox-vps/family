@@ -1,6 +1,6 @@
 # Family Hubs • Private Family Management
 
-**Status (2026-11-21):** Family Hub Bangladesh green-and-white Web Beta is deployed; Android `0.3.0-beta` source is in GitHub Actions CI. **Not production-ready** until latest APK build and real-device end-to-end checks pass.
+**Status (2026-11-21):** Family Hub Bangladesh Web and Android `0.4.2-beta` are deployed. CI builds and 19/19 server smoke tests passed. **Debug-signed testing release, not production-ready** until real-device live GPS, notification, and two-phone family-join checks pass.
 
 - **Website:** https://xeroxhub.site
 - **Family Web App:** https://app.xeroxhub.site
@@ -10,7 +10,7 @@
 - **Android applicationId:** `com.familyhubs.app`
 - **Repository:** https://github.com/xerox-vps/family
 - **Deployment & smoke test report:** [DEPLOYMENT.md](DEPLOYMENT.md) (16/16 origin checks, Cloudflare routing, Firebase read-only security tests).
-- **Known login blocker:** Firebase Auth authorized domains do not yet include `app.xeroxhub.site`. The read-only Firebase plugin cannot patch this; in an authenticated Cloud Shell run `python3 scripts/configure_auth_domains.py --apply` after pulling the repository.
+- **Auth domains:** Firebase public configuration confirmed `xeroxhub.site`, `app.xeroxhub.site`, and `admin.xeroxhub.site` authorized as of 2026-11-21. Real-device Google sign-in still needs testing.
 
 ## Bangladesh design refresh (2026-11-21)
 
@@ -18,7 +18,7 @@ The presentation follows the approved eight-screen green/white reference: **Logi
 
 - **Web**: 5 tabs (Home, Family, Location, Safety, More), responsive light panels, Bangla-first copy, real Firebase family lists, location-consent controls, QR invitations, device status and SOS. The UI does not invent live location or connected status.
 - **Android**: 5 tabs, Bengali login, member details, once-only location sharing, device/battery consent, SOS, **local-only** 24-hour app usage via explicit Android Usage Access and a link to Android's Private DNS settings.
-- **Not implemented**: background live GPS, location history, geofencing alerts, remote app-usage monitoring, remote screen viewing, uninstall restrictions, paid plans and reliable push SOS notifications. Settings links and labelled planned features are not working protection services.
+- **Still not implemented**: always-on background-start GPS (foreground live GPS requires manual opt-in), location history, geofencing alerts, remote app-usage monitoring, remote screen viewing, uninstall restrictions, paid plans and reliable push SOS notifications. Settings links and labelled planned features are not working protection services.
 - **Operations**: static site hosted on the VPS behind Cloudflare Tunnel. The platform admin dashboard remains restricted by trusted Firebase `platformAdmin` custom claims; no public browser admin writes.
 
 **Firebase status:** On 2026-11-21, the project owner shared Cloud Shell output showing Firestore Rules **Deploy complete** for `familyhubst`, and Firebase Console showed Email/Password, Phone, Google and Apple providers enabled. This does **not** establish that Android Google sign-in, SMS, family joining or SOS are operational on two phones.
@@ -95,17 +95,18 @@ replace debug-only certificate references in App Links.
 ## Direct Android Beta download
 
 - **Website:** https://app.xeroxhub.site
-- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.4.1-beta.apk
-- **Version:** `0.4.1-beta` (`versionCode=7`), `com.familyhubs.app`, Android 8.0+.
-- **Size:** 23,543,055 bytes. **SHA-256:** `1d8b246f437f6f5c6b55927226c618f3f76c7df1cf97ceeff9db1a4ca62f507a`.
-- **Verified build:** [GitHub Actions #44894176682](https://github.com/xerox-vps/family/actions/runs/44894176682); VPS APK bytes match the build artifact SHA-256.
-- **New:** native OpenStreetMap preview (no WebView embed), shared-location marker with map updates, clear active sharing indicator and last-GPS-fix freshness, optional external Map fallback; prior app usage, warnings and consented foreground GPS remain.
-- **Privacy:** member opt-in only. App usage and clip counters stay on the member's device, not in Firestore. Location requires explicit location and notification permissions and is stale-labeled after two minutes.
-- **Limits:** Reels counts are **not automatically detected**. The Android Usage Access API reports app usage time, not per-video watch count. Local usage warnings are approximate and can be delayed by Android battery optimizations; cross-device parental warnings are not implemented.
-- **Distribution:** debug-signed Beta, not a production Play Store release. Test live GPS, notification permissions and two-phone Family Join on actual devices before relying on it.
+- **APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.4.2-beta.apk
+- **Version:** `0.4.2-beta` (`versionCode=8`), `com.familyhubs.app`, Android 8.0+.
+- **Size:** 23,543,055 bytes. **SHA-256:** `05fa9ce6387baed0d57e7300781fcc0f6e284ba02157510f261ca208774ed90d`.
+- **Verified build:** [GitHub Actions #44907241665](https://github.com/xerox-vps/family/actions/runs/44907241665) succeeded. The downloaded ZIP and APK were hashed independently, the published VPS APK hash matched, and the full public HTTPS download matched.
+- **Deployment checks:** 19/19 origin smoke tests passed, including normal APK download, HTTP 206 byte-range resume and HTTP 416 invalid ranges.
+- **Location updates:** Consent-driven Android foreground-service location sharing attempts an initial fresh fix immediately and refreshes fixes while stationary. When both Android location providers are unavailable, service stops; stale positions are labelled as stale. Web preview refreshes relative location age every 30 seconds without falsely presenting old positions as live.
+- **Screen time:** On-device TikTok, Instagram, Facebook and YouTube usage duration, a clearly labelled **manual** clips counter (automatic Reels/Shorts watched-count is unavailable from standard Android Usage Access), configurable local daily limits, delayed opt-in warning notifications, and an explicit **test warning** notification.
+- **Privacy:** Users opt in; local app usage and manual clip counts are not uploaded to Firebase. Location sharing requires explicit permission and an ongoing visible notification with a Stop action. Do not infer remote device management or exact per-video viewing from these features.
+- **Remaining validation:** Test both phones joining a family, consent flow, foreground background transitions, GPS stale handling, Google sign-in, map preview, Android notification permission and daily warning scheduling with physical devices before relying on the beta for family safety.
+- **Distribution:** Debug-signed APK for testing, not a production Play Store release.
 
 See [FEATURES_0.4.0_BETA.md](FEATURES_0.4.0_BETA.md) for a concise feature and privacy specification.
-
 
 ## Android APK on a phone
 
