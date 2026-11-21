@@ -23,6 +23,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check web/app.js
+          node --check web/admin.js
           node --check web/vendor/qrcode.min.js
       - name: Validate page structure, Firebase controls and App Links
         run: node tests/web_static.test.mjs
