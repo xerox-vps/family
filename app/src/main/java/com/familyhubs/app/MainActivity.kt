@@ -598,8 +598,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun signOut() {
-        val family = selected
         val user = firebaseAuth.currentUser
+        val liveFamily = user?.uid?.let { LiveLocationService.activeFamilyFor(it) }
         fun finish() {
             firebaseAuth.signOut()
             verificationId = null
@@ -608,12 +608,11 @@ class MainActivity : ComponentActivity() {
                 runCatching { credentials.clearCredentialState(ClearCredentialStateRequest()) }
             }
         }
-        if (family != null && user != null &&
-            LiveLocationService.isRunningFor(family.id, user.uid)) {
+        if (liveFamily != null && user != null) {
             LiveLocationService.stop(this)
             locationServiceRevision += 1
-            // First revoke consent while authenticated, then complete sign-out.
-            familyRepo.setSharing(family.id, user.uid, false) { finish() }
+            // Revoke the actual live family, even if a different family is selected.
+            familyRepo.setSharing(liveFamily, user.uid, false) { finish() }
         } else finish()
     }
 
