@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080e0e">
+  <meta name="theme-color" content="#00543b">
   <meta name="description" content="Family Hubs family safety and consent-based location sharing">
   <title>Family Hubs | Stay Connected</title>
   <style>
@@ -383,20 +383,168 @@ aside{background:#131e22;border-color:#304147}
   .hero-actions .btn{font-size:12px}
 }
 
+
+/* Family Hub BD: business-ready light UI based on the approved 8-screen direction. */
+:root{color-scheme:light;--bg:#f4f8f5;--panel:#fff;--panel2:#eff7f1;--line:#dbe9df;
+--text:#18352a;--dim:#5e776b;--subtle:#708b80;--lime:#006a43;--lime2:#008455;
+--danger:#c63c48;font-family:Inter,"Noto Sans Bengali",system-ui,-apple-system,sans-serif}
+body{background:var(--bg);color:var(--text)}
+h1,h2,h3{color:var(--text)}
+p{color:var(--dim)}
+a{color:var(--lime)}
+header{background:linear-gradient(115deg,#03513b,#006c4a);border-bottom:0;box-shadow:0 6px 24px #03351b17}
+.brand{color:#fff;letter-spacing:-.03em}
+.brand .mini{color:#b9e5d1;letter-spacing:.08em}
+.brand-name strong{color:#6ff1ac}
+.mark{background:#def7e9;color:#03543a;box-shadow:0 3px 12px #003f3025;border-radius:13px;font-size:20px}
+.topnav a{color:#e2f7eb}
+.topnav a:hover{color:#fff}
+.pill{color:#d2f7e7;border-color:#5d9a7a}
+.header-right .btn.secondary{color:#fff;border-color:#73b398;background:#0b7153}
+.btn{background:#00794e;border-color:#00794e;color:#fff;box-shadow:0 4px 12px #006a4320;border-radius:12px;font-weight:730}
+.btn:hover{background:#005f41;border-color:#005f41;color:#fff}
+.btn.secondary{border-color:#bfdccb;background:#fff;color:#06583e}
+.btn.secondary:hover{border-color:#7fbea1;background:#e9f8ef;color:#06583e}
+.btn.ghost{border-color:#cbded2;background:#f2f9f4;color:#075f41}
+.btn.danger{background:#c43846;border-color:#c43846;color:#fff}
+.btn.danger:hover{background:#a72e3b}
+.btn.small{border-radius:10px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #28ac73;outline-offset:3px}
+::selection{background:#b3efd1;color:#05432e}
+.muted,.mini,.help{color:var(--dim)}
+.eyebrow{color:var(--lime);letter-spacing:.09em}
+.auth{gap:30px;align-items:stretch;padding-top:42px}
+.auth .landing{min-width:0}
+.hero{background:linear-gradient(145deg,#006344,#00462f);padding:37px 32px 25px;border-radius:24px;color:#fff;max-width:none}
+.hero .eyebrow{color:#a7f6cf}
+.hero h1{font-size:clamp(32px,4vw,54px);color:#fff;margin:18px 0;letter-spacing:-.05em}
+.hero h1 em{color:#8bffbb}
+.hero p{color:#d9efe5;line-height:1.8}
+.hero-actions .btn{background:#fff;color:#006243;border-color:#fff}
+.hero-actions .btn.secondary{background:transparent;color:#fff;border-color:#a1d7be}
+.hero .microcopy{color:#b5dccc}
+.feature-banner{border:1px solid #d9e9de;background:#fff;color:var(--text);box-shadow:0 6px 20px #013a1611}
+.feature-banner .eyebrow{color:var(--lime)}
+.feature-banner h2{color:#084f35}
+.feature-banner p{color:var(--dim)}
+.feature-row article{background:#fff;border-color:#dceae1;box-shadow:0 4px 16px #013a1610}
+.feature-row .symbol{background:#e3f5e9;border:0;color:#007347}
+.feature-row strong{color:#143b2c}
+.panel,.card{background:#fff;border:1px solid #e0ebe3;box-shadow:0 4px 17px #174e3010;border-radius:17px}
+.auth .panel{box-shadow:0 12px 34px #02442a12;padding:28px}
+.auth .panel h2{color:#123e2d}
+.auth .panel .eyebrow{color:#078051}
+.tabs{background:#eef6ef;border-color:#d9e9df}
+.tabs button{color:#4c665a}
+.tabs button.active{background:#fff;border-color:#c7dfce;color:#006a43;box-shadow:0 2px 7px #0751370c}
+label{color:#24473a}
+input:not([type=checkbox]):not([type=radio]){background:#fafcf9;color:#163d2e;border-color:#cdded2;border-radius:11px}
+input::placeholder{color:#86998d}
+input:not([type=checkbox]):not([type=radio]):focus{border-color:#068459;box-shadow:0 0 0 3px #00a66817}
+.rule{background:#e0ece3}
+.link-button{color:#006a43}
+.app-layout{grid-template-columns:190px minmax(0,1fr)}
+.app-layout>aside{background:#fff;border:1px solid #deebe2;box-shadow:0 7px 22px #003e2110}
+.navtitle{color:#648778}
+.nav{min-height:48px;color:#406353;display:flex;align-items:center;justify-content:flex-start;gap:12px}
+.nav:hover{background:#e7f4ed}
+.nav.active{background:#e1f4e8;border-color:#a7d8bc;color:#006a43}
+.nav-glyph{width:28px;height:28px;display:inline-grid;place-items:center;border-radius:9px;background:#eef7f1;color:#08734a;font-size:17px;font-weight:800;opacity:1!important}
+.nav.active .nav-glyph{background:#006c45;color:#fff}
+.nav-label{opacity:1!important;font-size:13px}
+.nav-note{color:#829d8d;border-color:#e1ebe4}
+.titleline{border-radius:18px;background:linear-gradient(115deg,#006746,#034b38);padding:20px 22px;margin-bottom:18px}
+.titleline h1,.titleline .eyebrow,.titleline #user-label{color:#fff}
+.titleline .eyebrow{color:#c4f2db}
+.titleline .chip{border-color:#7cba9e;color:#e3f7eb;background:#0c7657}
+.grid>.card:first-child,.grid>.card:nth-child(2),.grid>.card:nth-child(3){border-top:1px solid #dbebe1}
+.card .metric{color:#006a43}
+.grid>.card:first-child .metric{color:#006a43}
+.card .detail{color:#799285}
+.card .muted{color:#527365}
+.chip{color:#006e45;background:#edf8f0;border:1px solid #c3e4d0;border-radius:100px}
+.section-head h2{color:#194a36}
+.empty{background:#f7fbf8;border:1px dashed #bdd7c6;color:#648477}
+.family{background:#f6faf7;border:1px solid #cfe4d5;color:#17402c}
+.family.active,.family:hover{border-color:#6bbb8c;background:#e7f6ed}
+.member{border-bottom-color:#e1ede4}
+.avatar{background:#dbf3e4;color:#006a43;border-radius:50%}
+.invite-code{background:#f2faf4;color:#084e33;border-color:#7cbea0}
+.notice{background:#e8f6ee;color:#255d42;border-left-color:#008657}
+.notice.warn{background:#fff4e4;color:#855b1e;border-color:#da9447}
+#rules-warning{color:#855b1e}
+.section-intro{display:flex;align-items:center;gap:13px;margin:4px 0 18px}
+.section-intro h2{margin:0 0 4px;font-size:24px}
+.section-intro p{margin:0;font-size:13px}
+.section-dot{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;background:#d7f2e0;color:#006a43;font-size:23px}
+.feature-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e1eee4;font-weight:650;font-size:13px}
+.feature-status:last-of-type{border-bottom:0}
+#loading{background:linear-gradient(90deg,transparent,#008a57,transparent)}
+#toast{background:#065c41;border-color:#13996e;color:#fff}
+#toast.error{background:#ab3040;color:#fff;border-color:#d76c78}
+footer{border-color:#e4eee8;color:#6d8c7c}
+@media(max-width:820px){
+ .auth{gap:14px}
+ .hero{padding:26px 24px 22px}
+ .hero h1{font-size:clamp(29px,6.2vw,43px)}
+ .hero p{font-size:13px}
+ .auth>.panel{margin:0}
+}
+@media(max-width:650px){
+ header{min-height:64px}
+ .brand{font-size:16px}
+ .brand .mini{font-size:9px}
+ .auth{padding:16px 0 30px;gap:12px}
+ .hero{padding:20px 19px;border-radius:16px}
+ .hero .eyebrow{font-size:10px}
+ .hero h1{font-size:clamp(29px,8vw,37px);line-height:1.2}
+ .hero p{font-size:12px;line-height:1.65}
+ .hero-actions{margin-top:14px}
+ .hero-actions .btn{min-height:40px}
+ .feature-banner{margin:0;border-radius:15px}
+ .feature-row{gap:8px}
+ .feature-row article{border-radius:12px}
+ .auth>.panel{padding:19px;border-radius:16px}
+ .app-layout{padding:18px 0 110px}
+ .app-layout>aside{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+   background:#fff;left:0;right:0;bottom:0;transform:none;width:100%;
+   border:1px solid #daebe0;border-radius:16px 16px 0 0;
+   padding:7px 5px max(8px,env(safe-area-inset-bottom));box-shadow:0 -4px 24px #153c2918}
+ .nav{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+   min-height:57px;padding:3px 1px;border:0;font-size:10px;line-height:1.15}
+ .nav-glyph{width:30px;height:28px;font-size:17px}
+ .nav-label{display:block!important;font-size:10px}
+ .titleline{padding:19px 17px;border-radius:16px}
+ .titleline h1{font-size:25px}
+ .grid{gap:10px}
+ .grid>.card:last-child{grid-column:span 2}
+ .card{padding:16px}
+ .card .metric{font-size:29px}
+ .section-intro h2{font-size:20px}
+ #toast{bottom:calc(95px + env(safe-area-inset-bottom))}
+}
+@media(max-width:385px){
+ .brand{font-size:14px}
+ .hero h1{font-size:28px}
+ .nav-label{font-size:9px}
+ .feature-banner{padding:17px}
+ .titleline .chip{display:none}
+}
+
 </style>
 </head>
 <body>
   <header>
-    <div class="brand"><span class="mark" aria-hidden="true"><span>F</span></span>
-      <span><span class="brand-name">FAMILY<strong>HUBS.</strong></span>
-      <span class="mini">A XEROX HUB PROJECT</span></span>
+    <div class="brand"><span class="mark" aria-hidden="true"><span>✦</span></span>
+      <span><span class="brand-name">Family <strong>Hub</strong></span>
+      <span class="mini">আপনার পরিবারের সুরক্ষায়</span></span>
     </div>
     <nav class="topnav" aria-label="Main navigation">
       <a href="#features">Features</a>
       <a href="#auth-panel">My family</a>
     </nav>
     <div class="header-right">
-      <span class="pill">EARLY ACCESS</span>
+      <span class="pill">BANGLADESH • BETA</span>
       <button id="logout" class="btn secondary small hidden">Sign out</button>
     </div>
   </header>
@@ -405,14 +553,14 @@ aside{background:#131e22;border-color:#304147}
     <section id="auth" class="auth">
       <div class="landing">
         <div class="hero">
-          <div class="eyebrow"><span class="dot" aria-hidden="true"></span> PRIVATE FAMILY SPACE</div>
-          <h1>এক জায়গায়<br><em>আপনার পরিবার।</em></h1>
-          <p>পরিবারের সদস্যদের যুক্ত করুন, প্রয়োজনের সময় SOS পাঠান এবং নিজের অনুমতিতে Location Share করুন।</p>
+          <div class="eyebrow"><span class="dot" aria-hidden="true"></span> পরিবারের জন্য একটি নিরাপদ জায়গা</div>
+          <h1>পরিবারের পাশে,<br><em>সবসময়।</em></h1>
+          <p>পরিবারের সদস্যদের এক জায়গায় রাখুন। আমন্ত্রণ, সম্মতিতে লোকেশন শেয়ার ও জরুরি SOS, সবকিছু সহজ বাংলায়।</p>
           <div class="hero-actions">
             <a href="#auth-panel" class="btn">শুরু করুন <span aria-hidden="true">↗</span></a>
             <a href="#features" class="btn secondary">সুবিধাগুলো দেখুন <span aria-hidden="true">→</span></a>
           </div>
-          <div class="microcopy">FAMILY CONNECTION / SAFETY / CHOICE</div>
+          <div class="microcopy">গোপনীয়তা আগে • সম্মতি ছাড়া কোনো লোকেশন নয়</div>
         </div>
         <div class="hero-visual" role="img" aria-label="Three secure connected family services with glowing green status lights">
           <div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div>
@@ -436,8 +584,8 @@ aside{background:#131e22;border-color:#304147}
         </div>
       </div>
       <div id="auth-panel" class="panel">
-        <div class="eyebrow">FAMILY HUBS ACCOUNT</div>
-        <h2 id="auth-title">Welcome back</h2>
+        <div class="eyebrow">FAMILY HUB ACCOUNT</div>
+        <h2 id="auth-title">আপনার অ্যাকাউন্টে লগইন করুন</h2>
         <div class="tabs"><button id="tab-login" type="button" class="active">Sign in</button><button id="tab-register" type="button">Create account</button></div>
         <form id="auth-form">
           <div><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></div>
@@ -451,15 +599,16 @@ aside{background:#131e22;border-color:#304147}
     </section>
     <section id="app" class="app-layout hidden">
       <aside>
-        <div class="navtitle">Workspace</div>
-        <button class="nav active" data-nav="overview">Overview <span>›</span></button>
-        <button class="nav" data-nav="members">Members <span>›</span></button>
-        <button class="nav" data-nav="safety">Safety <span>›</span></button>
-        <button class="nav" data-nav="account">Account <span>›</span></button>
+        <div class="navtitle">FAMILY WORKSPACE</div>
+        <button type="button" class="nav active" data-nav="overview"><span class="nav-glyph" aria-hidden="true">⌂</span><span class="nav-label">হোম</span></button>
+        <button type="button" class="nav" data-nav="members"><span class="nav-glyph" aria-hidden="true">♙</span><span class="nav-label">পরিবার</span></button>
+        <button type="button" class="nav" data-nav="location"><span class="nav-glyph" aria-hidden="true">⌖</span><span class="nav-label">লোকেশন</span></button>
+        <button type="button" class="nav" data-nav="safety"><span class="nav-glyph" aria-hidden="true">✚</span><span class="nav-label">সুরক্ষা</span></button>
+        <button type="button" class="nav" data-nav="account"><span class="nav-glyph" aria-hidden="true">☰</span><span class="nav-label">আরও</span></button>
         <div class="nav-note">Family Hubs Web Beta. No silent tracking, remote device locking or screen capture.</div>
       </aside>
       <main>
-        <div class="titleline"><div><div class="eyebrow">Family control center</div><h1 id="hello">Dashboard</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">Encrypted HTTPS</span></div>
+        <div class="titleline"><div><div class="eyebrow">FAMILY DASHBOARD</div><h1 id="hello">Dashboard</h1><div id="user-label" class="muted small-txt"></div></div><span class="chip">প্রাইভেট ফ্যামিলি</span></div>
         <div id="rules-warning" class="notice warn hidden" role="alert">Firestore permissions are still restricted. The new family rules must be published in Firebase before family features can save data.</div>
         <div id="overview-panel">
           <div class="grid">
@@ -500,34 +649,57 @@ aside{background:#131e22;border-color:#304147}
             </div>
           </div>
         </div>
+        <div id="location-panel" class="hidden">
+          <div class="section-intro"><span class="section-dot">⌖</span><div><h2>লাইভ লোকেশন</h2><p>শুধু সদস্য নিজে শেয়ার করলে Family Owner দেখতে পারবেন।</p></div></div>
+          <div id="no-family-location" class="empty">আগে একটি পরিবার তৈরি করুন বা যুক্ত হোন।</div>
+          <div id="location-details" class="two hidden">
+            <div class="card">
+              <h2>আমার লোকেশন</h2>
+              <p class="small-txt">আপনি অনুমতি দিলে এই পেজ খোলা থাকা অবস্থায় লোকেশন আপডেট হবে। বন্ধ করলে আগের সংরক্ষিত লোকেশন মুছে যাবে।</p>
+              <div class="line"><span id="location-status" class="chip">Not sharing</span><button id="toggle-location" class="btn">Share location</button></div>
+              <p id="my-location" class="help">এখনও কোনো লোকেশন শেয়ার হয়নি।</p>
+              <div class="notice">ওয়েব ব্রাউজার বন্ধ থাকলে background tracking হয় না।</div>
+            </div>
+            <div class="card">
+              <h2>পরিবারের শেয়ার করা লোকেশন</h2><p class="help">প্রতিটি সদস্যের সম্মতি প্রয়োজন। Map খুললে Google Maps-এ যাবে।</p>
+              <div id="shared-locations" class="stack"><div class="empty">No shared locations</div></div>
+            </div>
+          </div>
+        </div>
         <div id="safety-panel" class="hidden">
-          <div id="no-family-safety" class="empty">Select a family first.</div>
+          <div class="section-intro"><span class="section-dot">✚</span><div><h2>নিরাপত্তা ও জরুরি সাহায্য</h2><p>স্বচ্ছ অনুমতি, SOS এবং ডিভাইসের অবস্থা।</p></div></div>
+          <div id="no-family-safety" class="empty">আগে একটি পরিবার নির্বাচন করুন।</div>
           <div id="safety-details" class="two hidden">
             <div class="stack">
               <div class="card">
-                <h2>My location</h2><p class="small-txt">Location updates are sent while this page is open. The last shared location remains visible until you stop sharing.</p>
-                <div class="line"><span id="location-status" class="chip">Not sharing</span><button id="toggle-location" class="btn">Start sharing</button></div>
-                <p id="my-location" class="help">No location stored on this device yet.</p>
+                <h2>জরুরি SOS</h2>
+                <p class="small-txt">আপনার Family Owner-এর Dashboard-এ SOS পাঠাবে। এটি জরুরি সেবায় ফোন করে না।</p>
+                <form id="sos-form"><label for="sos-message">বার্তা</label><input id="sos-message" maxlength="400" placeholder="আমার সাহায্য দরকার"><button class="btn danger" type="submit">SOS পাঠান</button></form>
               </div>
               <div class="card">
-                <h2>Emergency SOS</h2><p class="small-txt">Send a notice to your Family Owner. This does not contact emergency services.</p>
-                <form id="sos-form"><label for="sos-message">Message</label><input id="sos-message" maxlength="400" placeholder="I need help"><button class="btn danger" type="submit">Send SOS to owner</button></form>
+                <h2>নিরাপত্তার অন্যান্য সুবিধা</h2>
+                <div class="feature-status"><span>DNS Protection</span><span class="chip">শীঘ্রই</span></div>
+                <div class="feature-status"><span>Geofencing &amp; History</span><span class="chip">শীঘ্রই</span></div>
+                <div class="feature-status"><span>Live Screen Sharing</span><span class="chip">শীঘ্রই</span></div>
+                <p class="help">এই Beta-তে এগুলো সক্রিয় নেই। অনুমতি ছাড়া ডিভাইস মনিটরিং করা হয় না।</p>
               </div>
             </div>
-            <div class="card">
-              <h2>Family safety updates</h2><p class="help">Only members who opt in can be located.</p>
-              <div id="shared-locations" class="stack"><div class="empty">No shared locations</div></div>
-              <div class="rule"></div><h3>Device &amp; battery</h3>
-              <p class="help">Only status explicitly published by a family member.</p>
-              <div id="devices-list" class="stack"><div class="empty">No shared device data</div></div>
-              <div class="rule"></div><h3>SOS inbox</h3><div id="sos-list" class="stack"></div>
+            <div class="stack">
+              <div class="card">
+                <h2>ডিভাইস ও ব্যাটারি</h2>
+                <p class="help">সদস্য নিজে status শেয়ার করলে তবেই দেখাবে।</p>
+                <div id="devices-list" class="stack"><div class="empty">No shared device data</div></div>
+              </div>
+              <div class="card">
+                <h2>SOS Inbox</h2><div id="sos-list" class="stack"></div>
+              </div>
             </div>
           </div>
         </div>
         <div id="account-panel" class="hidden">
           <div class="card"><h2>My account</h2><p id="account-email"></p><p id="account-uid" class="help"></p>
             <div class="notice">Passwords and identity are managed by Firebase Authentication. Family data is subject to Firestore access rules. Sign out from any shared device.</div></div>
-          <div class="card section"><h2>Planned features</h2><p>Android GPS background sharing, geofencing notifications, DNS filtering, subscription billing, managed child devices and consent-based screen sharing are not in this Web Beta.</p></div>
+          <div class="card section"><h2>পরবর্তী ফিচার</h2><p>App usage, geo-history, DNS filtering, screen sharing ও managed devices এখনও Beta-তে উপলব্ধ নয়। এগুলোর জন্য পৃথক অনুমতি, নিরাপদ backend ও device testing দরকার।</p></div>
         </div>
       </main>
     </section>
