@@ -38,6 +38,13 @@ assert.equal(assetlinks.length, 1);
 assert.equal(assetlinks[0].target.package_name,"com.familyhubs.app");
 assert(assetlinks[0].target.sha256_cert_fingerprints.length>=1);
 assert(html.includes("id=\"auth-form\""),"Login form missing");
+assert(html.includes('id="invite-auth-note"'), "Pending invite not shown before sign-in");
+assert(html.includes('id="invite-join-note"'), "Pending invite not shown after sign-in");
+assert(html.includes('id="join-family-card"'), "Invite acceptance card missing");
+assert(app.includes('pendingInviteCode = /^[a-f0-9]{32}$/'), "Private invite validation is missing");
+assert(app.includes('$("invite-input").value = pendingInviteCode'), "Invite code not preserved after sign-in");
+assert(app.includes('$("join-family-card").scrollIntoView'), "Invite acceptance form not surfaced");
+assert(app.includes('!user || !pendingInviteCode'), "Pending invite post-auth notice not gated");
 const expectedViews = ["overview", "members", "location", "safety", "account"];
 for (const view of expectedViews) {
   assert(html.includes('id="' + view + '-panel"'), "Missing " + view + " view");
