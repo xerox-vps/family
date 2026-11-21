@@ -689,3 +689,11 @@ $("sos-form").addEventListener("submit", e => {
     toast("SOS saved to the family inbox. This is NOT an emergency service call.");
   });
 });
+
+// Update freshness labels even if Firestore stops receiving GPS changes.
+// This is read-only and runs only while the location view is visible.
+window.setInterval(() => {
+  if (!document.hidden && currentUser && selected && currentPanel === "location") {
+    renderLocations();
+  }
+}, 30000);
