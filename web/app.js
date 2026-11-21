@@ -32,7 +32,7 @@ const errorText = error => {
   const code = String(error?.code || "");
   if (code === "permission-denied" || code.includes("permission-denied")) {
     $("rules-warning").classList.remove("hidden");
-    return "Firestore blocked this action. Family security rules are not yet published.";
+    return "This action was blocked by family access permissions. Check the selected family and your role.";
   }
   const messages = {
     "auth/unauthorized-domain": "This domain must be added in Firebase Authentication > Settings > Authorized domains.",
@@ -99,12 +99,14 @@ function stopWatchOnly() {
 }
 function setPanel(panel) {
   currentPanel = panel;
-  for (const tab of ["overview", "members", "safety", "account"]) {
+  for (const tab of ["overview", "members", "location", "safety", "account"]) {
     $(tab + "-panel").classList.toggle("hidden", panel !== tab);
     const item = document.querySelector('[data-nav="' + tab + '"]');
     item?.classList.toggle("active", panel === tab);
+    item?.setAttribute("aria-current", panel === tab ? "page" : "false");
   }
-  if (panel === "members" || panel === "safety") renderSelection();
+  if (panel === "members" || panel === "location" || panel === "safety") renderSelection();
+  window.scrollTo(0, 0);
 }
 function displayAuthUser(user) {
   $("auth").classList.toggle("hidden", !!user);
@@ -112,7 +114,7 @@ function displayAuthUser(user) {
   $("logout").classList.toggle("hidden", !user);
   if (!user) return;
   $("hello").textContent = user.displayName?.trim()?.split(" ")[0]
-    ? "Welcome, " + user.displayName.trim().split(" ")[0] : "Welcome to Family Hubs";
+    ? "স্বাগতম, " + user.displayName.trim().split(" ")[0] : "আমার পরিবার";
   $("user-label").textContent = user.email || user.phoneNumber || "Signed-in member";
   $("account-email").textContent = "Email: " + (user.email || "Not linked");
   $("account-uid").textContent = "User ID: " + user.uid;
@@ -205,6 +207,8 @@ function renderSelection() {
   $("no-family-members").classList.toggle("hidden", yes);
   $("safety-details").classList.toggle("hidden", !yes);
   $("no-family-safety").classList.toggle("hidden", yes);
+  $("location-details").classList.toggle("hidden", !yes);
+  $("no-family-location").classList.toggle("hidden", yes);
   if (!selected) {
     $("count-members").textContent = "0";
     $("share-state").textContent = "Off";
@@ -221,8 +225,8 @@ function renderMembers() {
   $("count-members").textContent = String(members.length);
   const own = ownMember();
   $("share-state").textContent = own?.sharingEnabled ? "On" : "Off";
-  $("location-status").textContent = own?.sharingEnabled ? "Sharing enabled" : "Not sharing";
-  $("toggle-location").textContent = own?.sharingEnabled ? "Stop sharing" : "Start sharing";
+  $("location-status").textContent = own?.sharingEnabled ? "লোকেশন শেয়ার হচ্ছে" : "লোকেশন বন্ধ";
+  $("toggle-location").textContent = own?.sharingEnabled ? "শেয়ার বন্ধ করুন" : "লোকেশন শেয়ার করুন";
   $("toggle-location").classList.toggle("danger", !!own?.sharingEnabled);
   if (!selected) return;
   $("members-list").innerHTML = members.length
@@ -236,6 +240,17 @@ function renderMembers() {
       '</span><span class="chip">' + (m.deviceSharingEnabled ? "Device opt-in" : "Device private") +
       '</span></div>').join("")
     : '<div class="empty">No enrolled members.</div>';
+  const home = $("home-members");
+  if (home) {
+    home.innerHTML = members.length
+      ? members.map(m => '<div class="home-member"><span class="avatar">' +
+        escapeHtml((m.displayName || "M")[0]?.toUpperCase()) + '</span>' +
+        '<div class="home-member-info"><strong>' + escapeHtml(m.displayName || "Member") +
+        '</strong><small>' + escapeHtml(m.relationship || "Family member") + '</small></div>' +
+        '<span class="chip">' + (m.sharingEnabled ? "লোকেশন শেয়ারড" : "লোকেশন প্রাইভেট") +
+        '</span></div>').join("")
+      : '<div class="empty">সদস্য দেখা যাবে পরিবার তৈরি বা Join করার পর।</div>';
+  }
 }
 function refreshLocationListeners() {
   unsubLocations.forEach(fn => fn()); unsubLocations = [];
@@ -357,8 +372,8 @@ function setMode(next) {
   mode = next;
   $("tab-login").classList.toggle("active", mode === "login");
   $("tab-register").classList.toggle("active", mode === "register");
-  $("auth-title").textContent = mode === "register" ? "Create your account" : "Welcome back";
-  $("auth-submit").textContent = mode === "register" ? "Create account" : "Sign in";
+  $("auth-title").textContent = mode === "register" ? "নতুন অ্যাকাউন্ট তৈরি করুন" : "আপনার অ্যাকাউন্টে লগইন করুন";
+  $("auth-submit").textContent = mode === "register" ? "অ্যাকাউন্ট তৈরি করুন" : "লগইন";
   $("password").autocomplete = mode === "register" ? "new-password" : "current-password";
 }
 $("tab-login").addEventListener("click", () => setMode("login"));
