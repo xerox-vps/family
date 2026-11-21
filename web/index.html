@@ -667,6 +667,21 @@ footer{border-color:#e4eee8;color:#6d8c7c}
 @media(max-width:650px){.device-board-card{padding:13px}.device-board-main{gap:12px}.device-phone{width:119px;min-width:119px;height:229px}.device-board-facts{gap:5px}.device-board-facts>div{padding:7px}.device-board-facts strong{font-size:11px}.feature-roadmap{grid-template-columns:1fr}}
 @media(max-width:360px){.device-phone{width:100px;min-width:100px;height:220px}.device-board-main{gap:9px}.device-board-facts{grid-template-columns:1fr 1fr}}
 
+
+/* Real screen frames remain opt-in and ephemeral. No sample images are displayed. */
+#screen-live-viewer{scroll-margin-top:20px}
+.screen-live-frame-layout{display:flex;align-items:center;justify-content:center;gap:25px;flex-wrap:wrap;background:#f8fcf9;border:1px solid #d9e9dd;border-radius:18px;padding:20px}
+.screen-live-phone{border:8px solid #26382d;border-radius:30px;width:240px;min-width:240px;height:480px;background:#13281b;padding:12px 6px 8px;box-shadow:0 15px 30px #153f2028;position:relative}
+.screen-live-phone::before{content:"";display:block;position:absolute;top:1px;left:calc(50% - 27px);height:10px;width:54px;background:#26382d;border-radius:0 0 9px 9px}
+.screen-live-display{display:flex;justify-content:center;align-items:center;background:#d8e8dc;border-radius:18px;height:100%;overflow:hidden}
+#live-screen-frame{display:block;height:100%;width:100%;object-fit:contain}
+#live-screen-frame.hidden{display:none!important}
+.screen-live-placehold{font-size:13px;color:#557467;text-align:center;padding:15px}
+.screen-live-phone:has(#live-screen-frame:not(.hidden)) .screen-live-placehold{display:none}
+.screen-live-instructions{max-width:340px;flex:1;min-width:180px}
+.screen-live-instructions p{font-size:13px;line-height:1.75}
+#live-screen-status{font-weight:700;color:#096e49}
+@media(max-width:600px){.screen-live-frame-layout{padding:15px;gap:12px}.screen-live-phone{width:205px;min-width:205px;height:422px}}
 </style>
 </head>
 <body>
@@ -774,6 +789,26 @@ footer{border-color:#e4eee8;color:#6d8c7c}
             <div class="section-head"><h2>Device Board</h2><span id="device-board-count" class="help">0 টি সদস্যের ফোন</span></div>
             <p class="help">প্রতিটি সদস্যের ফোনের আলাদা বক্স। ব্যাটারি, মডেল ও লোকেশন শুধু সদস্যের সম্মতি ও সর্বশেষ আপডেট অনুযায়ী দেখাবে। স্ক্রিনের নকশা বাস্তব ভিডিও নয়।</p>
             <div id="device-board-home" class="device-board-grid"><div class="empty">ডিভাইস স্ট্যাটাস লোড হচ্ছে।</div></div>
+          </section>
+
+          <section id="screen-live-viewer" class="section hidden" aria-label="Opt-in live device screen">
+            <div class="section-head"><h2 id="live-screen-name">Live Screen</h2>
+              <button id="live-screen-close" class="btn secondary small" type="button">দেখা বন্ধ করুন</button>
+            </div>
+            <div class="screen-live-frame-layout">
+              <div class="screen-live-phone">
+                <div class="screen-live-display">
+                  <div class="screen-live-placehold">সদস্যের অনুমতিতে লাইভ স্ক্রিন এখানে দেখাবে।</div>
+                  <img id="live-screen-frame" class="hidden" alt="সদস্যের সক্রিয় screen-sharing session-এর সরাসরি স্ক্রিন"/>
+                </div>
+              </div>
+              <div class="screen-live-instructions">
+                <strong>শুধু সম্মতিতে স্ক্রিন শেয়ার</strong>
+                <p id="live-screen-status" role="status">সদস্যের Screen Share চালু করার অপেক্ষায়।</p>
+                <p>সদস্য নিজে Android অ্যাপে Share Screen চাপবেন, Android-এর Capture অনুমতি দেবেন। ফোনে দৃশ্যমান notification থাকবে এবং যেকোনো সময় Stop করা যাবে।</p>
+                <p>ফ্রেম server RAM-এ অল্প সময় থাকে, ডিস্কে বা Firestore-এ সংরক্ষণ করা হয় না। শুধু Family Owner দেখতে পারবেন।</p>
+              </div>
+            </div>
           </section>
           <div class="section today-grid" aria-label="আজকের গুরুত্বপূর্ণ অবস্থা">
             <article class="card today-card"><span class="today-label">⌖ লোকেশনের অবস্থা</span><strong id="home-location-status" class="today-value">অবস্থান নেই</strong><p id="home-location-detail" class="help">শেয়ার করা লোকেশন পাওয়া গেলে এখানে দেখাবে।</p><button type="button" class="btn secondary small" data-nav="location">লোকেশন দেখুন</button></article>
