@@ -31,6 +31,10 @@ service cloud.firestore {
       return exists(memberPath(fid, uid)) &&
              get(memberPath(fid, uid)).data.sharingEnabled == true;
     }
+    function deviceOptedIn(fid, uid) {
+      return exists(memberPath(fid, uid)) &&
+             get(memberPath(fid, uid)).data.get('deviceSharingEnabled', false) == true;
+    }
     function textName(x) {
       return x is string && x.size() >= 1 && x.size() <= 80;
     }
@@ -49,14 +53,24 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
     function validMember(data, uid) {
-      return data.keys().hasOnly(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken'])
+      return data.keys().hasOnly(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken','deviceSharingEnabled'])
         && data.keys().hasAll(['uid','role','displayName','joinedAt','sharingEnabled','inviteToken'])
         && data.uid == uid
         && data.role in ['owner','member']
         && textName(data.displayName)
         && data.joinedAt is timestamp
         && data.sharingEnabled is bool
+        && (!data.keys().hasAny(['deviceSharingEnabled']) || data.deviceSharingEnabled is bool)
         && data.inviteToken is string;
+    }
+    function validDevice(data, uid) {
+      return data.keys().hasAll(['uid','battery','charging','model','updatedAt']) &&
+        data.keys().hasOnly(['uid','battery','charging','model','updatedAt']) &&
+        data.uid == uid &&
+        data.battery is int && data.battery >= 0 && data.battery <= 100 &&
+        data.charging is bool &&
+        data.model is string && data.model.size() <= 80 &&
+        data.updatedAt == request.time;
     }
     function validLocation(data, uid) {
       return data.keys().hasOnly(['uid', 'lat', 'lng', 'accuracy', 'updatedAt'])
@@ -124,8 +138,17 @@ service cloud.firestore {
         allow update: if self(uid) &&
           validMember(request.resource.data, uid) &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['displayName','sharingEnabled']);
+            .hasOnly(['displayName','sharingEnabled','deviceSharingEnabled']);
         allow delete: if self(uid) && resource.data.role == 'member';
+      }
+
+      match /devices/{uid} {
+        allow get: if self(uid) || (owner(fid) && deviceOptedIn(fid, uid));
+        allow list: if false;
+        allow create, update: if self(uid) &&
+          deviceOptedIn(fid, uid) &&
+          validDevice(request.resource.data, uid);
+        allow delete: if self(uid);
       }
 
       match /locations/{uid} {
