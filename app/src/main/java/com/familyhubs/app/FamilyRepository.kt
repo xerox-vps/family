@@ -20,7 +20,15 @@ data class FamilyMember(
     val uid: String,
     val name: String,
     val role: String,
-    val sharingEnabled: Boolean
+    val sharingEnabled: Boolean,
+    val deviceSharingEnabled: Boolean
+)
+data class FamilyDeviceStatus(
+    val uid: String,
+    val battery: Int,
+    val charging: Boolean,
+    val model: String,
+    val updatedAt: Date?
 )
 data class FamilyLocation(
     val uid: String,
@@ -165,7 +173,8 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
         uid = doc.getString("uid") ?: doc.id,
         name = doc.getString("displayName") ?: "Member",
         role = doc.getString("role") ?: "member",
-        sharingEnabled = doc.getBoolean("sharingEnabled") ?: false
+        sharingEnabled = doc.getBoolean("sharingEnabled") ?: false,
+        deviceSharingEnabled = doc.getBoolean("deviceSharingEnabled") ?: false
     )
 
     fun watchMembers(
@@ -225,6 +234,53 @@ class FamilyRepository(private val db: FirebaseFirestore = FirebaseFirestore.get
             batch.delete(family.collection("locations").document(userId))
             report(batch.commit(), done)
         }
+    }
+
+    fun setDeviceSharing(familyId: String, uid: String, enabled: Boolean,
+                         done: (Result<Unit>) -> Unit) {
+        val family = db.collection("families").document(familyId)
+        val member = family.collection("members").document(uid)
+        if (enabled) {
+            report(member.update("deviceSharingEnabled", true), done)
+        } else {
+            val batch = db.batch()
+            batch.update(member, "deviceSharingEnabled", false)
+            batch.delete(family.collection("devices").document(uid))
+            report(batch.commit(), done)
+        }
+    }
+
+    fun publishDeviceStatus(familyId: String, uid: String, battery: Int,
+                            charging: Boolean, model: String,
+                            done: (Result<Unit>) -> Unit) {
+        if (battery !in 0..100) {
+            done(Result.failure(IllegalArgumentException("Battery percentage unavailable")))
+            return
+        }
+        report(db.collection("families").document(familyId)
+            .collection("devices").document(uid).set(mapOf(
+                "uid" to uid,
+                "battery" to battery,
+                "charging" to charging,
+                "model" to model.trim().take(80),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )), done)
+    }
+
+    fun watchDeviceStatus(familyId: String, uid: String,
+                          update: (FamilyDeviceStatus?) -> Unit,
+                          fail: (Exception) -> Unit): ListenerRegistration {
+        return db.collection("families").document(familyId)
+            .collection("devices").document(uid).addSnapshotListener { snap, error ->
+                if (error != null) { fail(error); return@addSnapshotListener }
+                update(if (snap?.exists() == true) FamilyDeviceStatus(
+                    uid = uid,
+                    battery = snap.getLong("battery")?.toInt() ?: 0,
+                    charging = snap.getBoolean("charging") ?: false,
+                    model = snap.getString("model") ?: "Android",
+                    updatedAt = snap.getTimestamp("updatedAt")?.toDate()
+                ) else null)
+            }
     }
 
     fun shareCurrentLocation(
