@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
             detachAll()
             currentUser = next
             if (next != null) {
+                // Keep an incoming family invitation visible after login changes auth state.
+                if (pendingInvite.isNotBlank()) tab = 1
                 profiles.createIfMissing(next)
                 watchFamilies(next)
             }
@@ -143,6 +145,7 @@ class MainActivity : ComponentActivity() {
                     if (user == null) {
                         LoginScreen(
                             info, loading, verificationId != null,
+                            pendingInvite.isNotBlank(),
                             onRegister = { e, p -> perform { cb -> auth.register(e, p, cb) } },
                             onLogin = { e, p -> perform { cb -> auth.login(e, p, cb) } },
                             onReset = { e -> perform { cb -> auth.reset(e, cb) } },
@@ -266,9 +269,24 @@ class MainActivity : ComponentActivity() {
         perform { done -> familyRepo.createFamily(user, name, done) }
     }
 
-    private fun joinFamily(invite: String, relationship: String) {
+    private fun joinFamily(
+        invite: String, relationship: String, onSuccess: () -> Unit = {}
+    ) {
         val user = firebaseAuth.currentUser ?: return
-        perform { done -> familyRepo.joinFamily(user, invite, relationship, done) }
+        loading = true
+        info = ""
+        familyRepo.joinFamily(user, invite.trim().lowercase(Locale.US), relationship) { result ->
+            loading = false
+            result.onSuccess {
+                pendingInvite = ""
+                tab = 1
+                info = "পরিবারে যুক্ত হয়েছেন। লোকেশন শেয়ারিং বন্ধ আছে।"
+                onSuccess()
+            }.onFailure {
+                // Keep the private invitation available for a corrected retry.
+                info = it.localizedMessage ?: "পরিবারে যুক্ত হওয়া যায়নি। আবার চেষ্টা করুন।"
+            }
+        }
     }
 
     private fun makeInvite() {
@@ -730,6 +748,40 @@ class MainActivity : ComponentActivity() {
         var joinCode by remember(pendingInvite) { mutableStateOf(pendingInvite) }
         var relationship by remember { mutableStateOf("") }
         SectionTitle("Family network", "Your people, securely connected.")
+        Subheading("পরিবারে যুক্ত হন")
+        if (pendingInvite.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+                Text(
+                    "Family Invitation পাওয়া গেছে। নিজের অ্যাকাউন্টে লগইন করার পর " +
+                        "এই কোড আগেই বসানো আছে। সম্পর্ক লিখে Join নিশ্চিত করুন।",
+                    Modifier.fillMaxWidth().padding(15.dp),
+                    color = Ink,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        OutlinedTextField(
+            joinCode, onValueChange = { joinCode = it.trim().lowercase(Locale.US).take(32) },
+            label = { Text("৩২ অক্ষরের ইনভাইট কোড") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true
+        )
+        OutlinedTextField(
+            relationship, onValueChange = { relationship = it.take(40) },
+            label = { Text("সম্পর্ক (সন্তান, বাবা, মা, ভাই-বোন...)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true
+        )
+        Button(
+            onClick = {
+                joinFamily(joinCode, relationship) {
+                    joinCode = ""
+                    relationship = ""
+                }
+            },
+            enabled = !loading && Regex("^[a-f0-9]{32}$").matches(joinCode),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("পরিবারে যুক্ত হন") }
+        HorizontalDivider(color = GreenSoft)
+
         Subheading("Selected family")
         Text(selected?.name ?: "কোনো পরিবার নির্বাচিত নেই", color = Lime,
             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
@@ -825,24 +877,7 @@ class MainActivity : ComponentActivity() {
             singleLine = true)
         Button(onClick = { createFamily(name); name = "" },
             enabled = !loading && name.trim().isNotBlank()) { Text("Create family") }
-        HorizontalDivider(color = Color(0xFF374736))
-        Subheading("Join an existing family")
-        if (pendingInvite.isNotBlank()) {
-            Text("Invite link received. Tap Join family.",
-                color = Lime, style = MaterialTheme.typography.bodySmall)
-        }
-        OutlinedTextField(joinCode, onValueChange = { joinCode = it.take(32) },
-            label = { Text("32-character private invite") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(relationship, onValueChange = { relationship = it.take(40) },
-            label = { Text("Relationship (Parent, Partner, Child, Sibling...)") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = {
-            joinFamily(joinCode, relationship)
-            pendingInvite = ""
-            joinCode = ""
-        },
-            enabled = !loading && joinCode.length == 32) { Text("Join family") }
+
     }
 
     private fun openLocationOnMap(location: FamilyLocation) {
@@ -1229,6 +1264,7 @@ private fun LoginScreen(
     info: String,
     loading: Boolean,
     hasPhoneCode: Boolean,
+    invited: Boolean,
     onRegister: (String, String) -> Unit,
     onLogin: (String, String) -> Unit,
     onReset: (String) -> Unit,
@@ -1265,6 +1301,19 @@ private fun LoginScreen(
                 color = Color(0xFFD0F2E0), style = MaterialTheme.typography.bodyMedium)
             Text("আপনার পরিবার, এক জায়গায়",
                 color = Color.White, style = MaterialTheme.typography.bodySmall)
+        }
+        if (invited) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = GreenSoft)
+            ) {
+                Text(
+                    "Family Invitation পাওয়া গেছে। নিজের অ্যাকাউন্টে লগইন " +
+                        "বা রেজিস্টার করুন। তারপর Join Family নিশ্চিত করবেন।",
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    color = Ink, style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
