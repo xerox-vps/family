@@ -6,6 +6,8 @@
     <!-- Explicit user-started foreground location sharing; no background-location permission. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- User-approved Android MediaProjection, always with foreground notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Special access, granted manually in Android Settings; only local usage report. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
@@ -20,6 +22,11 @@
             android:name=".LiveLocationService"
             android:exported="false"
             android:foregroundServiceType="location"
+            android:stopWithTask="false"/>
+        <service
+            android:name=".LiveScreenService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"
             android:stopWithTask="false"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
