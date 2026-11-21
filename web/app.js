@@ -215,7 +215,7 @@ function renderSelection() {
     return;
   }
   $("selected-family-name").textContent = selected.name;
-  $("role-badge").textContent = selected.role === "owner" ? "Family Owner" : "Member";
+  $("role-badge").textContent = selected.role === "owner" ? "পরিবারের Admin" : "সদস্য";
   $("invite-create").classList.toggle("hidden", selected.role !== "owner");
   $("invite-box").classList.toggle("hidden", !currentInvite || currentInvite.familyId !== selected.id);
   $("leave-family").classList.toggle("hidden", selected.role === "owner");
@@ -236,8 +236,8 @@ function renderMembers() {
       escapeHtml(m.relationship || "Family member") + " · " +
       escapeHtml(m.role) + (m.uid === currentUser?.uid ? " · You" : "") +
       '</div></div></div><span class="chip">' +
-      (m.sharingEnabled ? "Location opt-in" : "Location private") +
-      '</span><span class="chip">' + (m.deviceSharingEnabled ? "Device opt-in" : "Device private") +
+      (m.sharingEnabled ? "লোকেশন শেয়ারড" : "লোকেশন প্রাইভেট") +
+      '</span><span class="chip">' + (m.deviceSharingEnabled ? "ডিভাইস শেয়ারড" : "ডিভাইস প্রাইভেট") +
       '</span></div>').join("")
     : '<div class="empty">No enrolled members.</div>';
   const home = $("home-members");
