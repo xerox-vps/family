@@ -2,7 +2,7 @@
 <html lang="bn"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080e0e">
+<meta name="theme-color" content="#00543b">
 <meta name="robots" content="noindex,nofollow">
 <title>Family Hubs • Operator Console</title>
 <style>
@@ -39,14 +39,45 @@ form button{width:100%;margin-top:18px}
 footer{text-align:center;color:#70806e;border-top:1px solid var(--border);padding:22px;font-size:11px}
 @media(max-width:720px){main{margin:28px auto}.cols,.grid{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.card{padding:21px}.brand{font-size:14px}}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.chip{display:none}}
+
+/* Family Hub business console visual system. Permissions stay server-side. */
+:root{color-scheme:light;--bg:#f5f9f6;--panel:#fff;--border:#ddeae0;--lime:#006c47;
+--text:#193b2b;--muted:#617e6d;font-family:Inter,"Noto Sans Bengali",system-ui,sans-serif}
+body{background:var(--bg);color:var(--text)}
+header{background:linear-gradient(115deg,#004b34,#006b49);border-bottom:0;box-shadow:0 7px 22px #06381b10}
+.brand{color:#fff;letter-spacing:-.015em}
+.mark{background:#e1f8e8;color:#00543a;transform:none}
+.brand b{color:#9ef4bf}
+.chip{color:#e9fff0;border-color:#7fb899;background:#096c4d}
+main{width:min(1050px,calc(100% - 34px));margin:36px auto}
+h1{font-size:clamp(33px,5vw,58px);letter-spacing:-.05em;color:var(--text)}
+h1 em{color:#00764e}
+.eyebrow{color:#007f57}
+p{color:var(--muted)}
+.card,.metric{background:#fff;border-color:#dbeae1;box-shadow:0 5px 20px #003c1a0c;border-radius:16px}
+input{background:#f9fcfa;border-color:#c8ded0;color:#163c29;border-radius:10px}
+input:focus{border-color:#008b5e;box-shadow:0 0 0 3px #00a66b20}
+button{background:#007c50;border-color:#007c50;color:#fff;border-radius:11px;font-weight:750}
+button.secondary{background:#fff;color:#036a48;border-color:#bfdccb}
+button:hover{filter:brightness(.96)}
+.rule{background:#ddece2}
+.notice{background:#e8f7ee;border-color:#00794b;color:#1a5d3b}
+.warning{background:#fff2e7;color:#934f21;border-left-color:#d98f40}
+.metric strong{color:#00764d}
+.mini{color:#6c8276}
+.status{border-color:#e2eee6}
+footer{border-color:#e0ece5;color:#789182}
+@media(max-width:720px){main{margin:24px auto}.cols{gap:22px}.card{padding:20px}}
+@media(max-width:390px){.brand{font-size:13px}.chip{display:none}}
+
 </style></head>
 <body>
-<header><div class="brand"><span class="mark">✕</span><span>FAMILY<b>HUBS.</b> <small>ADMIN</small></span></div><span class="chip">RESTRICTED OPERATOR</span></header>
+<header><div class="brand"><span class="mark">✦</span><span>Family <b>Hub</b> <small>ADMIN</small></span></div><span class="chip">RESTRICTED OPERATOR</span></header>
 <main>
 <section id="login-view">
   <div class="cols">
     <div><div class="eyebrow">XEROX HUB / INTERNAL WORKSPACE</div>
-      <h1>Control.<br>With <em>accountability.</em></h1>
+      <h1>পরিবারের সুরক্ষা।<br><em>সঠিক দায়িত্বে।</em></h1>
       <p>Family Hubs Operator Console. Administrative access requires a Firebase ID token with an explicitly assigned <code>platformAdmin</code> custom claim. Normal family-owner accounts cannot access platform operations.</p>
       <div class="notice">This console is restricted. User location and device details are not part of the platform metrics view.</div>
     </div>
