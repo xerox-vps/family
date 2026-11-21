@@ -9,6 +9,7 @@ import argparse
 import http.client
 import hashlib
 import importlib.util
+import sys
 import json
 import os
 from pathlib import Path
@@ -149,6 +150,8 @@ def main():
     args = parser.parse_args()
     if args.selfhost:
         root = REPO / "web"
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
         os.environ["FAMILY_HUBS_WEB_ROOT"] = str(root)
         spec = importlib.util.spec_from_file_location("familyhub_web_server", root / "server.py")
         module = importlib.util.module_from_spec(spec)
