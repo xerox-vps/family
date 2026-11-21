@@ -15,7 +15,7 @@ CSP = ("default-src 'self'; "
        "style-src 'self' 'unsafe-inline'; "
        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com "
        "https://*.firebaseapp.com https://*.google.com wss://*.googleapis.com; "
-       "frame-src https://*.firebaseapp.com https://accounts.google.com; "
+       "frame-src https://*.firebaseapp.com https://accounts.google.com https://www.openstreetmap.org; "
        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 
