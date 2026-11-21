@@ -40,6 +40,9 @@ class LiveLocationService : Service() {
         fun isRunningFor(familyId: String, userId: String): Boolean =
             activeFamily == familyId && activeUser == userId
 
+        fun activeFamilyFor(userId: String): String? =
+            if (activeUser == userId) activeFamily else null
+
         fun start(context: Context, familyId: String, uid: String) {
             val intent = Intent(context, LiveLocationService::class.java).apply {
                 action = ACTION_START
@@ -131,17 +134,19 @@ class LiveLocationService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!hasLocationPermission()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        // Prevent switching a running share between families without explicit stop.
+        // Prevent switching an existing share between families without explicit stop.
         if (activeFamily != null && (activeFamily != fid || activeUser != uid)) {
             stopAndRevoke()
             return START_NOT_STICKY
         }
         familyId = fid
         userId = uid
+        activeFamily = fid
+        activeUser = uid
+        if (!hasLocationPermission()) {
+            stopAndRevoke()
+            return START_NOT_STICKY
+        }
         try {
             val notification = buildNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -150,7 +155,7 @@ class LiveLocationService : Service() {
                 )
             } else startForeground(NOTIFICATION_ID, notification)
         } catch (_: RuntimeException) {
-            stopSelf()
+            stopAndRevoke()
             return START_NOT_STICKY
         }
         // Re-check Firestore consent using the authenticated member's own document.
