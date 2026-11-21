@@ -46,6 +46,13 @@ for (const view of expectedViews) {
 assert(html.includes('id="home-members"'), "Home member cards missing");
 assert(html.includes('id="location-details"'), "Consent location panel missing");
 assert(html.includes("Family Hub BD: business-ready light UI"), "Approved green-white design missing");
+assert(html.includes('id="android-download"'), "Android download section missing");
+assert(html.includes('href="/downloads/FamilyHub-0.3.1-beta.apk"'), "Versioned APK button missing");
+assert(html.includes('download="FamilyHub-0.3.1-beta.apk"'), "APK download hint missing");
+const staticServer = readFileSync("web/server.py", "utf8");
+assert(staticServer.includes('APK_FILE = "FamilyHub-0.3.1-beta.apk"'), "APK route version mismatch");
+assert(staticServer.includes('application/vnd.android.package-archive'), "APK MIME declaration missing");
+assert(staticServer.includes('Accept-Ranges'), "APK resume support missing");
 assert(adminHTML.includes("Family Hub business console visual system"),
   "Admin green-white design missing");
 assert(app.includes('"overview", "members", "location", "safety", "account"'),
