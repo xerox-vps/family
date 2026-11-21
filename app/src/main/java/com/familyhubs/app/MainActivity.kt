@@ -696,9 +696,7 @@ class MainActivity : ComponentActivity() {
         val navigation = listOf(
             Triple("হোম", Icons.Rounded.Home, 0),
             Triple("পরিবার", Icons.Rounded.People, 1),
-            Triple("লোকেশন", Icons.Rounded.LocationOn, 2),
-            Triple("সুরক্ষা", Icons.Rounded.Favorite, 3),
-            Triple("আরও", Icons.Rounded.MoreHoriz, 4)
+            Triple("সেটিংস", Icons.Rounded.MoreHoriz, 4)
         )
         Scaffold(
             containerColor = Dark,
@@ -709,7 +707,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     navigation.forEach { (title, symbol, index) ->
                         NavigationBarItem(
-                            selected = tab == index && detailMemberUid == null,
+                            selected = (tab == index || (index == 0 && tab in 2..3)) &&
+                                detailMemberUid == null && !showUsage,
                             onClick = { tab = index; detailMemberUid = null; showUsage = false },
                             icon = {
                                 Icon(
@@ -822,6 +821,33 @@ class MainActivity : ComponentActivity() {
             MetricCard("সক্রিয় SOS",
                 sosEntries.count { it.status == "active" }.toString(), Modifier.weight(1f))
         }
+        Subheading("আজকের গুরুত্বপূর্ণ অবস্থা")
+        val ownSharing = members.firstOrNull {
+            it.uid == firebaseAuth.currentUser?.uid
+        }?.sharingEnabled == true
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("লোকেশন: " + if (ownSharing) "শেয়ারিং চালু" else "শেয়ারিং বন্ধ",
+                    fontWeight = FontWeight.Bold, color = Ink)
+                Text("আপনার অনুমতি ছাড়া লোকেশন শেয়ার হয় না। শেষ আপডেট লোকেশন স্ক্রিনে দেখুন।",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                val activeAlerts = sosEntries.count { it.status == "active" }
+                Text("সক্রিয় SOS: $activeAlerts",
+                    color = if (activeAlerts > 0) Color(0xFFB43742) else Lime,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Subheading("দ্রুত কাজ")
+        ActionRow(Icons.Rounded.LocationOn, "লাইভ লোকেশন",
+            "শেয়ারিং, শেষ আপডেট ও মানচিত্র প্রিভিউ") { tab = 2 }
+        ActionRow(Icons.Rounded.Favorite, "SOS ও সতর্কতা",
+            "জরুরি বার্তা ও ডিভাইসের অবস্থা") { tab = 3 }
+        ActionRow(Icons.Rounded.MoreHoriz, "অনুমতি ও সেটিংস",
+            "অ্যাপ ব্যবহার, warning এবং অ্যাকাউন্ট") { tab = 4 }
         if (families.isEmpty()) {
             EmptyMessage("এখনও কোনো পরিবার নেই। Family ট্যাব থেকে তৈরি করুন বা যোগ দিন।")
         } else {
@@ -1059,6 +1085,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun LocationTab(user: FirebaseUser) {
+        TextButton(onClick = { tab = 0 }) { Text("‹ হোমে ফিরুন") }
         var freshnessClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(Unit) {
             while (true) {
@@ -1306,6 +1333,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun SafetyTab(user: FirebaseUser) {
+        TextButton(onClick = { tab = 0 }) { Text("‹ হোমে ফিরুন") }
         var message by remember { mutableStateOf("") }
         SectionTitle("নিরাপত্তা ও সুরক্ষা", "SOS ও ডিভাইস স্ট্যাটাস একই জায়গায়।")
         val family = selected
@@ -1436,6 +1464,8 @@ class MainActivity : ComponentActivity() {
         }
         ActionRow(Icons.Rounded.LocationOn, "লোকেশন ও সম্মতি",
             "লোকেশন শেয়ার বা বন্ধ করুন") { tab = 2 }
+        ActionRow(Icons.Rounded.Favorite, "SOS ও নিরাপত্তা",
+            "জরুরি বার্তা ও সদস্যের সম্মতিতে ডিভাইস অবস্থা") { tab = 3 }
         ActionRow(Icons.Rounded.Security, "Private DNS সেটিংস",
             "ফোনের নিজস্ব নিরাপত্তা সেটিংস") { openPrivateDnsSettings() }
         AccountTab(user)
