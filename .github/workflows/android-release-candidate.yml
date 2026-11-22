@@ -1,0 +1,57 @@
+name: Android release candidate (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-release-candidate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Ensure Android 35 build tools
+        shell: bash
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Build unsigned, non-debuggable release APK
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+      - name: Verify unsigned APK and reject debug variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          unzip -t "$APK" | tail -n 1
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep "package: name='com.familyhubs.app'"
+          if "$AAPT" dump badging "$APK" | grep -q "application-debuggable"; then
+            echo "FAILED: release candidate is debuggable"
+            exit 1
+          fi
+          echo "Release candidate is not debuggable."
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: familyhubst-release-unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
