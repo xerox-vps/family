@@ -69,6 +69,7 @@ def run_checks(host: str, port: int, root: Path) -> int:
                 assert len(links) == 1
                 assert links[0]["target"]["package_name"] == "com.familyhubs.app"
                 assert "97:49:34:29:ED:85:27:C6:53:74:3F:AE:FF:4A:50:62:2F:60:EF:7E:1B:42:71:B4:2C:82:2E:8B:AB:94:32:57" in links[0]["target"]["sha256_cert_fingerprints"]
+                assert "AB:5A:9A:2C:0E:44:10:3C:91:1B:66:7E:B3:69:7A:42:67:23:06:29:D4:B8:4B:FA:05:3A:3C:CC:6A:0B:D7:78" in links[0]["target"]["sha256_cert_fingerprints"]
             if name == "admin-login":
                 assert headers.get("x-robots-tag") == "noindex, nofollow", "admin page must not be indexed"
             if name == "api-health":
@@ -136,6 +137,26 @@ def run_checks(host: str, port: int, root: Path) -> int:
         except Exception as exc:
             print(f"FAIL apk-invalid-range: {exc}")
             failures.append("apk-invalid-range")
+    # The signed release candidate is explicitly allowlisted but optional for CI.
+    # Once staged on the VPS, verify exact bytes at its public URL.
+    candidate = root / "downloads" / "FamilyHub-1.0.0-rc1.apk"
+    try:
+        status, headers, body = request(
+            host, port, "app.xeroxhub.site", "/downloads/FamilyHub-1.0.0-rc1.apk"
+        )
+        if candidate.exists():
+            assert status == 200, f"release candidate HTTP {status}"
+            assert headers.get("content-type") == "application/vnd.android.package-archive"
+            assert headers.get("cache-control") == "no-store"
+            assert int(headers.get("content-length", 0)) == candidate.stat().st_size
+            assert hashlib.sha256(body).digest() == hashlib.sha256(candidate.read_bytes()).digest()
+        else:
+            assert status == 503, f"unstaged release candidate returned HTTP {status}"
+        print(f"PASS signed-release-candidate: HTTP {status}")
+        passed += 1
+    except Exception as exc:
+        print(f"FAIL signed-release-candidate: {exc}")
+        failures.append("signed-release-candidate")
     print(f"Summary: {passed} passed, {len(failures)} failed.")
     return 0 if not failures else 1
 
