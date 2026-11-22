@@ -1,6 +1,6 @@
 # Family Hubs • Private Family Management
 
-**Status (2026-11-23):** Family Hub Web and the public Android `0.5.1-beta` APK are online. Android `0.5.2-beta` (`versionCode=12`) passed GitHub Actions build and is available as a CI artifact; it has **not yet replaced the public VPS download**. VPS origin smoke tests: 19/19 passed. **Debug-signed testing release, not production-ready** until real-device live screen preview, GPS, notifications, Google sign-in and two-phone family-join checks pass.
+**Status (2026-11-23):** Family Hub Web is online and the default Android download remains `0.5.1-beta`. A **separately signed, non-debuggable** `1.0.0-rc1` APK has been published at https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc1.apk. GitHub release CI passed, Android v2/v3 signatures verified and the public APK hash matches the VPS source. Origin smoke tests: **20/20 passed**. This is **still a release candidate, not production-ready**: release Firebase SHA fingerprints, safe key backup and two-real-phone login/GPS/screen/SOS verification are outstanding. See [release record](RELEASES/1.0.0-rc1.md).
 
 - **Website:** https://xeroxhub.site
 - **Family Web App:** https://app.xeroxhub.site
@@ -98,11 +98,12 @@ replace debug-only certificate references in App Links.
 - **Website:** https://app.xeroxhub.site
 - **Currently published APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.5.1-beta.apk
 - **Published version:** `0.5.1-beta` (`versionCode=11`), `com.familyhubs.app`, Android 8.0+.
+- **Separately signed release candidate:** https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc1.apk (`versionCode=13`), for clean-install and two-phone validation only. This is not the default stable download; [read release gates](RELEASES/1.0.0-rc1.md).
 - **Published APK size:** 23,575,895 bytes. **VPS SHA-256:** `b42922f070142496570cd20b63b4fba7c3a68c3fb7f562d0339b6d4ead71bd5a`.
 - **Next CI APK:** `0.5.2-beta` (`versionCode=12`), from [successful GitHub Actions #45062815043](https://github.com/xerox-vps/family/actions/runs/45062815043). Download its `familyhubst-debug-apk` artifact; it is **not yet the public website APK**.
 - **New APK integrity:** 23,575,895 bytes, SHA-256 `7765bd2ed5f31aa35e74fbd5672eb3e09f941d5ec9eea7163d19b04e4ab5c71f`; artifact ZIP and internal APK passed ZIP integrity tests.
 - **Screen-stop improvement in 0.5.2-beta:** After an explicit Stop or service teardown, Android attempts to DELETE the last screen frame through the authenticated relay, queued after any in-flight upload. If network cleanup fails or the process is killed, the existing server TTL limits frames to five seconds.
-- **Deployment checks:** 19/19 origin smoke tests passed, including normal APK download, HTTP 206 byte-range resume and HTTP 416 invalid ranges.
+- **Deployment checks:** 20/20 origin smoke tests passed, including normal APK download, HTTP 206 byte-range resume and HTTP 416 invalid ranges.
 - **Location updates:** Consent-driven Android foreground-service location sharing attempts an initial fresh fix immediately and refreshes fixes while stationary. When both Android location providers are unavailable, service stops; stale positions are labelled as stale. Web preview refreshes relative location age every 30 seconds without falsely presenting old positions as live.
 - **Screen time:** On-device TikTok, Instagram, Facebook and YouTube usage duration, a clearly labelled **manual** clips counter (automatic Reels/Shorts watched-count is unavailable from standard Android Usage Access), configurable local daily limits, delayed opt-in warning notifications, and an explicit **test warning** notification.
 - **Privacy:** Users opt in; local app usage and manual clip counts are not uploaded to Firebase. Location sharing requires explicit permission and an ongoing visible notification with a Stop action. Do not infer remote device management or exact per-video viewing from these features.
