@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Family Hubs signed release and public endpoints every 30 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=30min
+RandomizedDelaySec=2min
+Persistent=true
+Unit=familyhub-release-health.service
+
+[Install]
+WantedBy=timers.target
