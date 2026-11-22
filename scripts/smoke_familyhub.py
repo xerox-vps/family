@@ -137,26 +137,29 @@ def run_checks(host: str, port: int, root: Path) -> int:
         except Exception as exc:
             print(f"FAIL apk-invalid-range: {exc}")
             failures.append("apk-invalid-range")
-    # The signed release candidate is explicitly allowlisted but optional for CI.
-    # Once staged on the VPS, verify exact bytes at its public URL.
-    candidate = root / "downloads" / "FamilyHub-1.0.0-rc1.apk"
-    try:
-        status, headers, body = request(
-            host, port, "app.xeroxhub.site", "/downloads/FamilyHub-1.0.0-rc1.apk"
-        )
-        if candidate.exists():
-            assert status == 200, f"release candidate HTTP {status}"
-            assert headers.get("content-type") == "application/vnd.android.package-archive"
-            assert headers.get("cache-control") == "no-store"
-            assert int(headers.get("content-length", 0)) == candidate.stat().st_size
-            assert hashlib.sha256(body).digest() == hashlib.sha256(candidate.read_bytes()).digest()
-        else:
-            assert status == 503, f"unstaged release candidate returned HTTP {status}"
-        print(f"PASS signed-release-candidate: HTTP {status}")
-        passed += 1
-    except Exception as exc:
-        print(f"FAIL signed-release-candidate: {exc}")
-        failures.append("signed-release-candidate")
+    # Signed candidates are explicitly allowlisted. CI does not need APKs,
+    # but a published VPS artifact must match the exact file on disk.
+    for release in ("rc1", "rc2"):
+        name = "FamilyHub-1.0.0-" + release + ".apk"
+        candidate = root / "downloads" / name
+        label = "signed-release-" + release
+        try:
+            status, headers, body = request(
+                host, port, "app.xeroxhub.site", "/downloads/" + name
+            )
+            if candidate.exists():
+                assert status == 200, f"{name} HTTP {status}"
+                assert headers.get("content-type") == "application/vnd.android.package-archive"
+                assert headers.get("cache-control") == "no-store"
+                assert int(headers.get("content-length", 0)) == candidate.stat().st_size
+                assert hashlib.sha256(body).digest() == hashlib.sha256(candidate.read_bytes()).digest()
+            else:
+                assert status == 503, f"unstaged {name} unexpectedly returned HTTP {status}"
+            print(f"PASS {label}: HTTP {status}")
+            passed += 1
+        except Exception as exc:
+            print(f"FAIL {label}: {exc}")
+            failures.append(label)
     print(f"Summary: {passed} passed, {len(failures)} failed.")
     return 0 if not failures else 1
 
