@@ -30,7 +30,6 @@ apksigner sign \
   --ks "$keystore" \
   --ks-key-alias "$keyalias" \
   --ks-pass "file:$passfile" \
-  --key-pass "file:$passfile" \
   --out "$work/signed.apk" \
   "$work/aligned.apk"
 apksigner verify --verbose --print-certs "$work/signed.apk" > "$work/verification.txt"
