@@ -1,0 +1,22 @@
+[Unit]
+Description=Family Hubs signed-release health check (read-only)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/family-hubs-release/verify_release_health.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+TimeoutStartSec=130
+StandardOutput=journal
+StandardError=journal
