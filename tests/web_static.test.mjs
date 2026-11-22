@@ -67,9 +67,17 @@ assert(relay.includes('mode == "publisher"') && relay.includes('mode == "viewer"
   "Screen frames must distinguish owner viewers from members");
 assert(relay.includes('MAX_JPEG = 160_000'), "Server frame size bound missing");
 assert(app.includes('function renderDeviceBoards()'), "Device Board renderer missing");
-assert(app.includes('screen-private') && app.includes('স্ক্রিন শেয়ার চালু নেই'),
-  "Device Board must clearly label screen sharing as disabled");
+assert(app.includes('screen-private') && app.includes('এটি লাইভ স্ক্রিন নয়'),
+  "Device Board must label schematic phone tiles as NOT a live screen");
 assert(app.includes('deviceAge <= 120_000'), "Device snapshots require stale/fresh labeling");
+assert(app.includes('members.filter(m => m.uid === currentUser.uid && m.deviceSharingEnabled)'),
+  "Opted-in members must see their own device status");
+assert(app.includes('liveScreenGeneration') && app.includes('liveScreenController?.abort()') &&
+  app.includes('generation === liveScreenGeneration'),
+  "Stopping live viewer must invalidate pending authenticated frames");
+assert(app.includes('document.addEventListener("visibilitychange"') &&
+  app.includes('window.addEventListener("pagehide"'),
+  "Invisible or closed screen viewers must stop polling");
 assert(app.includes('selected.role === "owner" || m.uid === currentUser?.uid'),
   "Device Board must not show other member details to non-owner");
 for (const id of ["home-location-status", "home-location-detail", "home-warning-count", "home-warning-detail"]) {
