@@ -16,8 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-APK = Path("/opt/family-hubs-web/downloads/FamilyHub-1.0.0-rc1.apk")
-EXPECTED_SHA256 = "ea8063406fead231ca95406502776e88e0899784e11f1b3a62af8fe7e62c115d"
+APK = Path("/opt/family-hubs-web/downloads/FamilyHub-1.0.0-rc2.apk")
+EXPECTED_SHA256 = "e16d7c18a40f847ccd9bbc7bbb91f8e13c727bd3e59a229b12d4dc075b923669"
 RELEASE_FINGERPRINT = "AB:5A:9A:2C:0E:44:10:3C:91:1B:66:7E:B3:69:7A:42:67:23:06:29:D4:B8:4B:FA:05:3A:3C:CC:6A:0B:D7:78"
 BASE = "https://app.xeroxhub.site"
 HEADERS = {"User-Agent": "FamilyHubHealth/1.0", "Cache-Control": "no-cache"}
@@ -92,7 +92,7 @@ def assetlinks():
 
 
 def apk_headers():
-    status, headers, _ = http(BASE + "/downloads/FamilyHub-1.0.0-rc1.apk", "HEAD")
+    status, headers, _ = http(BASE + "/downloads/FamilyHub-1.0.0-rc2.apk", "HEAD")
     normal = {k.lower(): v for k, v in headers.items()}
     require(status == 200, "APK HTTP " + str(status))
     require(normal.get("content-type", "").startswith("application/vnd.android.package-archive"),
@@ -104,7 +104,7 @@ def apk_headers():
 
 
 def resumable():
-    status, headers, payload = http(BASE + "/downloads/FamilyHub-1.0.0-rc1.apk", extra={"Range": "bytes=0-1023"}, read_body=True)
+    status, headers, payload = http(BASE + "/downloads/FamilyHub-1.0.0-rc2.apk", extra={"Range": "bytes=0-1023"}, read_body=True)
     h = {k.lower(): v for k, v in headers.items()}
     require(status == 206 and len(payload) == 1024, "range response unexpected")
     require(h.get("content-range", "").startswith("bytes 0-1023/"), "range header missing")
