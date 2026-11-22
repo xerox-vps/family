@@ -58,8 +58,9 @@ assert(html.includes('id="screen-live-viewer"'), "Real opt-in screen viewer miss
 assert(html.includes('id="live-screen-frame"'), "Real screen image slot missing");
 assert(html.includes('id="live-screen-close"'), "Stop viewing control missing");
 assert(app.includes('async function fetchLiveScreenFrame()'), "Live screen fetch missing");
-assert(app.includes('auth.currentUser.getIdToken()') &&
-  app.includes('"/api/screen/"'), "Authenticated screen image request missing");
+assert(app.includes('const token = await viewer.getIdToken()') &&
+  app.includes('"/api/screen/"') && app.includes('signal: controller.signal'),
+  "Authenticated, abortable screen image request missing");
 const relay = readFileSync("web/screen_relay.py","utf8");
 assert(relay.includes("FRAME_TTL = 5.0"), "Ephemeral frame TTL missing");
 assert(relay.includes('mode == "publisher"') && relay.includes('mode == "viewer"') === false &&
