@@ -114,6 +114,12 @@ assert(mapCsp.includes("frame-src https://*.firebaseapp.com https://accounts.goo
 assert(html.includes('id="android-download"'), "Android download section missing");
 assert(html.includes('href="/downloads/FamilyHub-0.5.1-beta.apk"'), "Versioned APK button missing");
 assert(html.includes('download="FamilyHub-0.5.1-beta.apk"'), "APK download hint missing");
+assert(html.includes('href="/downloads/FamilyHub-1.0.0-rc2.apk"'),
+  "Latest signed release-candidate download missing");
+assert(html.includes('debug-signed') && html.includes('1.0.0-rc2'),
+  "APK signing migration warning is missing");
+assert(readFileSync("web/server.py","utf8").includes('FamilyHub-1.0.0-rc2.apk'),
+  "Signed RC2 must have an exact allowlisted route");
 const staticServer = readFileSync("web/server.py", "utf8");
 assert(staticServer.includes('APK_FILE = "FamilyHub-0.5.1-beta.apk"'), "APK route version mismatch");
 assert(staticServer.includes('application/vnd.android.package-archive'), "APK MIME declaration missing");
