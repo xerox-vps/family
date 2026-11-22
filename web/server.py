@@ -22,6 +22,7 @@ CSP = ("default-src 'self'; "
        "frame-ancestors 'none'; form-action 'self'")
 
 APK_FILE = "FamilyHub-0.5.1-beta.apk"
+STAGED_RELEASE_APK_FILES = {"FamilyHub-1.0.0-rc1.apk"}
 LEGACY_APK_FILES = {"FamilyHub-0.5.0-beta.apk", "FamilyHub-0.4.3-beta.apk", "FamilyHub-0.4.2-beta.apk", "FamilyHub-0.4.1-beta.apk", "FamilyHub-0.4.0-beta.apk", "FamilyHub-0.3.2-beta.apk", "FamilyHub-0.3.1-beta.apk"}
 APK_PATH = "/downloads/" + APK_FILE
 APK_MIME = "application/vnd.android.package-archive"
@@ -118,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
             return SCREEN_RELAY.handle(
                 self, relay_route.group(1), relay_route.group(2), self.command
             )
-        known_apks = {APK_PATH} | {"/downloads/" + old for old in LEGACY_APK_FILES}
+        known_apks = {APK_PATH} | {"/downloads/" + old for old in LEGACY_APK_FILES | STAGED_RELEASE_APK_FILES}
         if not method_not_allowed and host in {"xeroxhub.site", "app.xeroxhub.site"} and path in known_apks:
             return self.serve_apk(filename=path.rsplit("/", 1)[-1], head_only=head_only)
         status, body, content_type = 404, b"Not found\n", "text/plain; charset=utf-8"
