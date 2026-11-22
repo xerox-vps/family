@@ -113,8 +113,37 @@ def resumable():
 
 
 def unauthorized_screen():
-    status, _, _ = http(BASE + "/api/screen/family123/member123")
-    require(status == 401, "anonymous screen access did not reject")
+    endpoint = BASE + "/api/screen/family123/member123"
+    for method in ("GET", "HEAD", "POST", "DELETE"):
+        status, _, _ = http(endpoint, method=method)
+        require(status == 401, method + ": anonymous screen access not rejected")
+
+
+def web_security_headers():
+    status, headers, _ = http(BASE, method="HEAD")
+    h = {k.lower(): v for k, v in headers.items()}
+    require(status == 200, "app unavailable")
+    require("object-src 'none'" in h.get("content-security-policy", ""),
+            "strict Content Security Policy missing")
+    require(h.get("x-frame-options") == "DENY", "frameguard missing")
+    require(h.get("x-content-type-options") == "nosniff", "nosniff missing")
+    require(h.get("referrer-policy") == "no-referrer", "referrer restriction missing")
+    require(h.get("cache-control") == "no-store", "private app web caching enabled")
+
+
+def redirect_to_https(host):
+    class NeverRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, request, fp, code, msg, headers, url):
+            return None
+    opener = urllib.request.build_opener(NeverRedirect())
+    req = urllib.request.Request("http://" + host + "/", method="HEAD", headers=HEADERS)
+    try:
+        with opener.open(req, timeout=12) as response:
+            status, location = response.status, response.headers.get("Location", "")
+    except urllib.error.HTTPError as exc:
+        status, location = exc.code, exc.headers.get("Location", "")
+    require(status in (301, 308), host + " is not permanently redirected to HTTPS")
+    require(location == "https://" + host + "/", host + " has wrong HTTPS target")
 
 
 def not_production_api():
@@ -132,7 +161,10 @@ def main():
     test("firebase-app-links", assetlinks)
     test("public-apk-headers", apk_headers)
     test("public-apk-range-bytes", resumable)
-    test("screen-auth-required", unauthorized_screen)
+    test("screen-auth-all-methods", unauthorized_screen)
+    test("app-security-headers", web_security_headers)
+    for host in ("xeroxhub.site", "app.xeroxhub.site", "admin.xeroxhub.site", "api.xeroxhub.site"):
+        test("https-redirect-" + host, lambda host=host: redirect_to_https(host))
     test("unfinished-api-disabled", not_production_api)
     print(f"RELEASE HEALTH: {checks-len(failures)}/{checks} passed; {len(failures)} failed", flush=True)
     return 1 if failures else 0
