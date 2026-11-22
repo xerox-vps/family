@@ -1,6 +1,6 @@
 # Family Hubs • Private Family Management
 
-**Status (2026-11-23):** Family Hub Web is online and the default Android download remains `0.5.1-beta`. A **separately signed, non-debuggable** `1.0.0-rc1` APK has been published at https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc1.apk. GitHub release CI passed, Android v2/v3 signatures verified and the public APK hash matches the VPS source. Origin smoke tests: **20/20 passed**. This is **still a release candidate, not production-ready**: release Firebase SHA fingerprints, safe key backup and two-real-phone login/GPS/screen/SOS verification are outstanding. See [release record](RELEASES/1.0.0-rc1.md).
+**Status (2026-11-23):** Family Hubs Web and the default Android `0.5.1-beta` download are online. The latest **separately release-signed, non-debuggable `1.0.0-rc2`** APK is available at https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc2.apk. CI release build, Android v2/v3 signature, public SHA-256 and **21/21 VPS origin smoke tests** passed. The least-privilege 30-minute release health timer passes **16/16** tests. **Still a testing release candidate:** Firebase release SHA registration, independent signing-key backup and two real Android-phone GPS/screen/login/SOS tests remain blockers. See [RC2 release report](RELEASES/1.0.0-rc2.md).
 
 - **Website:** https://xeroxhub.site
 - **Family Web App:** https://app.xeroxhub.site
@@ -9,7 +9,7 @@
 - **Firebase project:** `familyhubst`
 - **Android applicationId:** `com.familyhubs.app`
 - **Repository:** https://github.com/xerox-vps/family
-- **Deployment & smoke test report:** [DEPLOYMENT.md](DEPLOYMENT.md) (16/16 origin checks, Cloudflare routing, Firebase read-only security tests).
+- **Deployment & smoke test report:** [DEPLOYMENT.md](DEPLOYMENT.md) (historical rollout), with current **21/21** origin tests and **16/16** signed APK/TLS checks in release operations.
 - **Auth domains:** Firebase public configuration confirmed `xeroxhub.site`, `app.xeroxhub.site`, and `admin.xeroxhub.site` authorized as of 2026-11-21. Real-device Google sign-in still needs testing.
 
 ## Bangladesh design refresh (2026-11-21)
@@ -98,7 +98,7 @@ replace debug-only certificate references in App Links.
 - **Website:** https://app.xeroxhub.site
 - **Currently published APK:** https://app.xeroxhub.site/downloads/FamilyHub-0.5.1-beta.apk
 - **Published version:** `0.5.1-beta` (`versionCode=11`), `com.familyhubs.app`, Android 8.0+.
-- **Separately signed release candidate:** https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc1.apk (`versionCode=13`), for clean-install and two-phone validation only. This is not the default stable download; [read release gates](RELEASES/1.0.0-rc1.md).
+- **Separately signed release candidate:** https://app.xeroxhub.site/downloads/FamilyHub-1.0.0-rc2.apk (`versionCode=14`), for clean-install and two-phone validation only. This is not the default stable download; [read release gates](RELEASES/1.0.0-rc2.md).
 - **Published APK size:** 23,575,895 bytes. **VPS SHA-256:** `b42922f070142496570cd20b63b4fba7c3a68c3fb7f562d0339b6d4ead71bd5a`.
 - **Next CI APK:** `0.5.2-beta` (`versionCode=12`), from [successful GitHub Actions #45062815043](https://github.com/xerox-vps/family/actions/runs/45062815043). Download its `familyhubst-debug-apk` artifact; it is **not yet the public website APK**.
 - **New APK integrity:** 23,575,895 bytes, SHA-256 `7765bd2ed5f31aa35e74fbd5672eb3e09f941d5ec9eea7163d19b04e4ab5c71f`; artifact ZIP and internal APK passed ZIP integrity tests.
