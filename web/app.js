@@ -82,6 +82,8 @@ let liveScreenUid = null;
 let liveScreenTimer = null;
 let liveFrameUrl = null;
 let liveScreenBusy = false;
+let liveScreenGeneration = 0;
+let liveScreenController = null;
 
 // A private invite does not grant access on its own. Preserve the code until the
 // invited member signs in and explicitly accepts the membership.
@@ -116,6 +118,8 @@ function stopWatchOnly() {
   watchId = null;
 }
 function setPanel(panel) {
+  // Leaving the screen viewer stops requests instead of polling unseen frames.
+  if (panel !== "overview" && liveScreenUid !== null) stopLiveViewer();
   currentPanel = panel;
   const primary = panel === "location" || panel === "safety" ? "overview" : panel;
   for (const tab of ["overview", "members", "location", "safety", "account"]) {
@@ -213,6 +217,7 @@ async function selectFamily(id) {
     unsubMembers = onSnapshot(collection(db, "families", fid, "members"), snapshot => {
       if (selected?.id !== fid) return;
       members = snapshot.docs.map(d => d.data());
+      if (liveScreenUid && !members.some(m => m.uid === liveScreenUid)) stopLiveViewer();
       renderMembers(); refreshLocationListeners(); refreshDeviceListeners();
     }, err => toast(errorText(err), true));
     unsubSos = onSnapshot(query(collection(db, "families", fid, "sos"), orderBy("createdAt", "desc"), limit(12)),
@@ -457,6 +462,11 @@ $("map-preview-load").addEventListener("click", () => {
  */
 
 function stopLiveViewer() {
+  // Invalidate every in-flight Firebase token, network response and image blob.
+  // A stopped or changed viewer must never repaint a previous family frame.
+  liveScreenGeneration += 1;
+  liveScreenController?.abort();
+  liveScreenController = null;
   if (liveScreenTimer !== null) clearInterval(liveScreenTimer);
   liveScreenTimer = null;
   liveScreenUid = null;
@@ -470,18 +480,31 @@ function stopLiveViewer() {
 async function fetchLiveScreenFrame() {
   if (liveScreenBusy || !liveScreenUid || selected?.role !== "owner" || !auth.currentUser) return;
   const familyId = selected.id, memberId = liveScreenUid;
+  const viewer = auth.currentUser;
+  const generation = liveScreenGeneration;
+  const controller = new AbortController();
+  liveScreenController = controller;
   liveScreenBusy = true;
+  const isCurrentViewer = () => !controller.signal.aborted &&
+    generation === liveScreenGeneration &&
+    liveScreenUid === memberId &&
+    selected?.id === familyId &&
+    selected?.role === "owner" &&
+    auth.currentUser?.uid === viewer.uid &&
+    members.some(m => m.uid === memberId);
   try {
-    const token = await auth.currentUser.getIdToken();
+    const token = await viewer.getIdToken();
+    if (!isCurrentViewer()) return;
     const endpoint = "/api/screen/" + encodeURIComponent(familyId) + "/" +
       encodeURIComponent(memberId);
     const response = await fetch(endpoint, {
       headers: { Authorization: "Bearer " + token },
       cache: "no-store",
       credentials: "omit",
-      redirect: "error"
+      redirect: "error",
+      signal: controller.signal
     });
-    if (liveScreenUid !== memberId || selected?.id !== familyId) return;
+    if (!isCurrentViewer()) return;
     if (response.status === 204) {
       $("live-screen-status").textContent =
         "এখনো লাইভ ফ্রেম আসেনি। সদস্যকে নিজের Android অ্যাপ থেকে Screen Share চালু করতে হবে।";
@@ -500,8 +523,8 @@ async function fetchLiveScreenFrame() {
       throw Error("Screen service is unavailable (" + response.status + ")");
     }
     const jpeg = await response.blob();
+    if (!isCurrentViewer()) return;
     if (jpeg.size < 100 || jpeg.size > 160000) throw Error("Unexpected screen frame");
-    if (liveScreenUid !== memberId || selected?.id !== familyId) return;
     const next = URL.createObjectURL(jpeg);
     const previous = liveFrameUrl;
     liveFrameUrl = next;
@@ -511,11 +534,15 @@ async function fetchLiveScreenFrame() {
       new Date().toLocaleTimeString("bn-BD");
     if (previous) URL.revokeObjectURL(previous);
   } catch {
-    if (liveScreenUid === memberId) {
+    if (isCurrentViewer()) {
       $("live-screen-status").textContent = "লাইভ স্ক্রিন সার্ভারের সাথে যোগাযোগ হয়নি।";
     }
   } finally {
-    liveScreenBusy = false;
+    // Do not reset a newer viewer's request after an older response finishes.
+    if (liveScreenController === controller) {
+      liveScreenController = null;
+      liveScreenBusy = false;
+    }
   }
 }
 function openLiveViewer(uid) {
@@ -533,6 +560,11 @@ function openLiveViewer(uid) {
   $("screen-live-viewer").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("live-screen-close").addEventListener("click", stopLiveViewer);
+// Do not keep authenticated screen polling after the owner leaves this page.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopLiveViewer();
+});
+window.addEventListener("pagehide", stopLiveViewer);
 
 function renderDeviceBoards() {
   const home = $("device-board-home");
@@ -579,7 +611,7 @@ function renderDeviceBoards() {
               (battery === null ? '—' : battery + '%') + '</span></div>' +
             '<div class="device-phone-icon" aria-hidden="true">⌁</div>' +
             '<strong>Screen Preview</strong>' +
-            '<span class="screen-private">স্ক্রিন শেয়ার চালু নেই</span>' +
+            '<span class="screen-private">এটি লাইভ স্ক্রিন নয়</span>' +
             '<div class="screen-preview-divider"></div>' +
             '<span class="phone-line">⌖ ' + escapeHtml(locText) + '</span>' +
             '<span class="phone-line">▣ ' + escapeHtml(batteryText) + '</span>' +
@@ -595,7 +627,7 @@ function renderDeviceBoards() {
               (status ? (status.charging ? 'হ্যাঁ' : 'না') : '—') + '</strong></div>' +
             '<div><span>Location</span><strong>' +
               (position ? (locAge.fresh ? 'সাম্প্রতিক' : 'পুরোনো') : '—') + '</strong></div>' +
-            '<div><span>Screen Share</span><strong>বন্ধ</strong></div>' +
+            '<div><span>Screen Share</span><strong>প্রিভিউ দেখুন</strong></div>' +
           '</div><p class="device-board-age">' +
           (status ? 'ডিভাইস স্ট্যাটাস: ' + escapeHtml(niceDate(status.updatedAt))
             : 'সদস্য নিজে ডিভাইস স্ট্যাটাস শেয়ার করলে এখানে দেখা যাবে।') +
@@ -605,7 +637,7 @@ function renderDeviceBoards() {
           (selected.role === "owner" ?
             '<button type="button" class="btn secondary small board-screen" data-board-screen="' +
               uid + '">লাইভ স্ক্রিন দেখুন</button>' : '') +
-          '<div class="board-warning">ফোনের ছবি একটি স্ট্যাটাস লেআউট, আসল লাইভ স্ক্রিন নয়।</div>' +
+          '<div class="board-warning">ফোনের ছবি স্ট্যাটাস লেআউট। সদস্য সম্মতি দিলে লাইভ স্ক্রিন আলাদাভাবে দেখুন।</div>' +
         '</div>' +
       '</div></article>';
   }).join("") : '<div class="empty">' +
@@ -638,9 +670,14 @@ function refreshDeviceListeners() {
   deviceMap.clear();
   renderDevices();
   renderDeviceBoards();
-  if (!selected || selected.role !== "owner") return;
+  if (!selected || !currentUser) return;
   const familyId = selected.id;
-  for (const member of members.filter(m => m.deviceSharingEnabled).slice(0, 30)) {
+  // Firestore allows each member to read their own opted-in status. Without
+  // this listener a member's Device Board wrongly appears permanently empty.
+  const readable = selected.role === "owner"
+    ? members.filter(m => m.deviceSharingEnabled).slice(0, 30)
+    : members.filter(m => m.uid === currentUser.uid && m.deviceSharingEnabled);
+  for (const member of readable) {
     const unsubscribe = onSnapshot(
       doc(db, "families", familyId, "devices", member.uid),
       snapshot => {
