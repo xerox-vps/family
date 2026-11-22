@@ -95,6 +95,9 @@ class LiveScreenService : Service() {
     private val uploading = AtomicBoolean(false)
     private var lastFrameAt = 0L
     @Volatile private var stopped = false
+    // The last verified Firebase token stays in RAM only so Stop can remove
+    // the last published frame even if the member signs out immediately.
+    @Volatile private var lastIdToken: String? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -254,6 +257,7 @@ class LiveScreenService : Service() {
                 uploading.set(false)
                 return@addOnCompleteListener
             }
+            lastIdToken = token
             try {
                 ioExecutor.execute {
                     try {
@@ -315,7 +319,17 @@ class LiveScreenService : Service() {
     }
 
     override fun onDestroy() {
+        // Stop new captures immediately. Any in-flight upload and the DELETE
+        // run on the same single-thread queue, so a late POST cannot overwrite
+        // the cleanup. The server's 5-second TTL remains the fallback if the
+        // process is killed or the network disappears before DELETE completes.
         stopped = true
+        val stopFamily = familyId
+        val stopUid = uid
+        val stopToken = lastIdToken
+        familyId = null
+        uid = null
+        lastIdToken = null
         liveFamily = null
         liveUid = null
         imageReader?.setOnImageAvailableListener(null, null)
@@ -329,7 +343,31 @@ class LiveScreenService : Service() {
         captureHandler = null
         captureThread?.quitSafely()
         captureThread = null
-        ioExecutor.shutdownNow()
+        if (stopFamily != null && stopUid != null && !stopToken.isNullOrEmpty()) {
+            try {
+                ioExecutor.execute {
+                    try {
+                        val connection = URL(
+                            "https://app.xeroxhub.site/api/screen/$stopFamily/$stopUid"
+                        ).openConnection() as HttpURLConnection
+                        try {
+                            connection.requestMethod = "DELETE"
+                            connection.connectTimeout = 4_000
+                            connection.readTimeout = 4_000
+                            connection.instanceFollowRedirects = false
+                            connection.setRequestProperty("Authorization", "Bearer $stopToken")
+                            connection.responseCode
+                        } finally {
+                            connection.disconnect()
+                        }
+                    } catch (_: Exception) {
+                        // A lost network or killed process cannot retain server
+                        // frames beyond their short expiration window.
+                    }
+                }
+            } catch (_: Exception) { /* Executor already unavailable. */ }
+        }
+        ioExecutor.shutdown()
         super.onDestroy()
     }
 }
