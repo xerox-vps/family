@@ -1,0 +1,45 @@
+name: Family Hubs release operations checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/sign_release_candidate.sh"
+      - "scripts/configure_release_firebase.sh"
+      - "scripts/verify_release_health.py"
+      - "ops/systemd/**"
+      - "web/.well-known/assetlinks.json"
+      - ".github/workflows/release-ops-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-release-ops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release signing and Firebase setup shell scripts
+        run: |
+          bash -n scripts/sign_release_candidate.sh
+          bash -n scripts/configure_release_firebase.sh
+      - name: Validate read-only monitor Python syntax
+        run: python3 -m py_compile scripts/verify_release_health.py
+      - name: Validate systemd unit structure
+        run: |
+          grep -Fx 'DynamicUser=yes' ops/systemd/familyhub-release-health.service
+          grep -Fx 'NoNewPrivileges=yes' ops/systemd/familyhub-release-health.service
+          grep -Fx 'ProtectSystem=strict' ops/systemd/familyhub-release-health.service
+          grep -Fx 'OnUnitActiveSec=30min' ops/systemd/familyhub-release-health.timer
+      - name: Validate release App Links certificate
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          links = json.loads(Path('web/.well-known/assetlinks.json').read_text())
+          target = next(x['target'] for x in links if x['target']['package_name'] == 'com.familyhubs.app')
+          expected = 'AB:5A:9A:2C:0E:44:10:3C:91:1B:66:7E:B3:69:7A:42:67:23:06:29:D4:B8:4B:FA:05:3A:3C:CC:6A:0B:D7:78'
+          assert expected in target['sha256_cert_fingerprints']
+          print('Release certificate is present in Android App Links.')
+          PY
