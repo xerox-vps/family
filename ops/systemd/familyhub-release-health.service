@@ -5,8 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-Group=root
+DynamicUser=yes
 ExecStart=/usr/bin/python3 /opt/family-hubs-release/verify_release_health.py
 NoNewPrivileges=yes
 PrivateTmp=yes
