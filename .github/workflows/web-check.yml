@@ -8,6 +8,7 @@ on:
       - "web/**"
       - "scripts/smoke_familyhub.py"
       - "tests/web_static.test.mjs"
+      - "tests/web_screen_lifecycle.test.mjs"
       - "tests/test_screen_relay.py"
       - ".github/workflows/web-check.yml"
 
@@ -29,6 +30,8 @@ jobs:
           node --check web/vendor/qrcode.min.js
       - name: Validate page structure, Firebase controls and App Links
         run: node tests/web_static.test.mjs
+      - name: Verify live screen viewer Stop and stale-response isolation
+        run: node tests/web_screen_lifecycle.test.mjs
       - name: Verify owner-only screen relay and frame expiry
         run: python3 -m unittest discover -s tests -p test_screen_relay.py -v
       - name: Smoke-test real web server routing and security headers
