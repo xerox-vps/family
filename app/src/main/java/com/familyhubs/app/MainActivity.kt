@@ -689,10 +689,24 @@ class MainActivity : ComponentActivity() {
         perform { done -> familyRepo.setDeviceSharing(family.id, user.uid, false, done) }
     }
 
-    private fun sendSOS(message: String) {
+    private fun sendSOS(message: String, onSaved: () -> Unit) {
         val user = firebaseAuth.currentUser ?: return
         val family = selected ?: return
-        perform { done -> familyRepo.createSOS(family.id, user.uid, message, done) }
+        loading = true
+        info = ""
+        familyRepo.createSOS(family.id, user.uid, message) { result ->
+            loading = false
+            result.fold(
+                onSuccess = {
+                    info = "SOS Family Owner-এর inbox-এ পাঠানো হয়েছে। জরুরি সেবায় কল করা হয়নি।"
+                    onSaved()
+                },
+                onFailure = {
+                    // Retain the message so the member can retry a failed SOS.
+                    info = it.localizedMessage ?: "SOS পাঠানো যায়নি। আবার চেষ্টা করুন।"
+                }
+            )
+        }
     }
 
     private fun signOut() {
@@ -1554,9 +1568,10 @@ class MainActivity : ComponentActivity() {
                 OutlinedButton(onClick = ::openPrivateDnsSettings,
                     modifier = Modifier.fillMaxWidth()) { Text("Private DNS Settings খুলুন") }
                 HorizontalDivider()
-                Text("Geofencing ও Screen Sharing",
+                Text("Geofencing ও DNS Filtering",
                     fontWeight = FontWeight.Bold, color = Ink)
-                Text("Beta-তে নেই; নতুন permission ও নিরাপদ service দরকার।",
+                Text("Geofencing ও DNS Filtering এখনো নেই। উপরের Screen Sharing " +
+                    "শুধু সদস্যের অনুমতিতে চলে, remote control নয়।",
                     color = TextMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1572,7 +1587,13 @@ class MainActivity : ComponentActivity() {
                     label = { Text("আপনার বার্তা") },
                     modifier = Modifier.fillMaxWidth(), maxLines = 3
                 )
-                Button(onClick = { sendSOS(message); message = "" },
+                Button(onClick = {
+                    val submitted = message
+                    sendSOS(submitted) {
+                        // Never clear a newer draft or a failed SOS.
+                        if (message == submitted) message = ""
+                    }
+                },
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
@@ -1998,10 +2019,10 @@ private fun ConsentMapPreview(point: FamilyLocation) {
 
 
 /**
- * A device status board, not remote-screen capture.
- * Battery, model, and GPS are shown only from opt-in Firestore snapshots.
- * Android MediaProjection is intentionally absent until a real visible
- * consent-and-stop flow is implemented.
+ * A schematic device status board, not a remote screenshot.
+ * Battery, model and GPS come only from opted-in Firestore snapshots.
+ * Consented Android MediaProjection runs separately with a foreground
+ * notification, explicit system approval and Stop controls.
  */
 @Composable
 private fun DeviceBoardCard(
