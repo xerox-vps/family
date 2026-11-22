@@ -11,6 +11,7 @@ on:
       - "ops/systemd/**"
       - "web/.well-known/assetlinks.json"
       - ".github/workflows/release-ops-check.yml"
+      - ".github/workflows/firebase-release-certificates.yml"
 
 permissions:
   contents: read
@@ -32,6 +33,19 @@ jobs:
           grep -Fx 'NoNewPrivileges=yes' ops/systemd/familyhub-release-health.service
           grep -Fx 'ProtectSystem=strict' ops/systemd/familyhub-release-health.service
           grep -Fx 'OnUnitActiveSec=30min' ops/systemd/familyhub-release-health.timer
+      - name: Check Firebase deployment has manual approval and no secret output
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path(".github/workflows/firebase-release-certificates.yml").read_text()
+          assert "workflow_dispatch:" in workflow
+          assert "environment: firebase-production" in workflow
+          assert "FIREBASE_SERVICE_ACCOUNT" in workflow
+          assert 'printf \'%s\' "$FIREBASE_CREDENTIALS" > "$RUNNER_TEMP/firebase-credentials.json"' in workflow
+          assert "project_id" in workflow and '"familyhubst"' in workflow
+          assert "rm -f" in workflow and "firebase-credentials.json" in workflow
+          print("Firebase release registration requires manual dispatch, production environment and scoped credentials.")
+          PY
       - name: Validate release App Links certificate
         run: |
           python3 - <<'PY'
