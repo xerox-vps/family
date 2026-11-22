@@ -1,0 +1,60 @@
+name: Register Firebase release signing certificates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  register-certificates:
+    name: Release SHA + validated Android OAuth configuration
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Require owner-controlled Firebase deployment credential
+        shell: bash
+        env:
+          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FIREBASE_CREDENTIALS" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT secret in firebase-production. No Firebase change made."
+            exit 1
+          fi
+          umask 077
+          # No credential content is ever printed in logs or artifacts.
+          printf '%s' "$FIREBASE_CREDENTIALS" > "$RUNNER_TEMP/firebase-credentials.json"
+          python3 - "$RUNNER_TEMP/firebase-credentials.json" <<'PY'
+          import json, sys
+          cred=json.load(open(sys.argv[1], encoding="utf-8"))
+          assert cred.get("type")=="service_account", "Expected a Firebase service-account credential"
+          assert cred.get("project_id")=="familyhubst", "Wrong Firebase project"
+          print("Firebase deployment credential project verified.")
+          PY
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-credentials.json" >> "$GITHUB_ENV"
+      - name: Install official Firebase CLI
+        run: npm install --global firebase-tools@latest
+      - name: Add release certificate fingerprints and validate Android OAuth config
+        run: bash scripts/configure_release_firebase.sh
+      - name: Export validated client configuration for review
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-config"
+          cp app/google-services.json "$RUNNER_TEMP/release-config/google-services.json"
+          echo "Validated client configuration ready; download the artifact and review before rebuilding."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: familyhubst-release-google-services
+          path: ${{ runner.temp }}/release-config/google-services.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove temporary Firebase credentials
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/firebase-credentials.json"
