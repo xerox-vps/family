@@ -13,8 +13,8 @@ android {
         applicationId = "com.familyhubs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.5.1-beta"
+        versionCode = 12
+        versionName = "0.5.2-beta"
     }
 
     // CI testing only: explicitly use the stable cached debug keystore.
